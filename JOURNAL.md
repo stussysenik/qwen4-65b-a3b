@@ -70,3 +70,5 @@
 - A11y: form controls given `aria-label`/`for` associations.
 - Verified: Top rock + Arm wave presets pass ROM; Baby freeze flags only the
   deep-fold knee singularity (176°) which clamp refuses to spin.
+- Drag preserves bone length (parent-child distance locked to neutral build;
+  children move rigidly with dragged joint) to prevent limb lengthening.

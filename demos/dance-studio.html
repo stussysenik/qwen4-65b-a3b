@@ -144,6 +144,16 @@ const BONES = [
   ["pelvis","hipL"],["hipL","kneeL"],["kneeL","ankleL"],
   ["pelvis","hipR"],["hipR","kneeR"],["kneeR","ankleR"]];
 const KEY_JOINTS = ["head","wristL","wristR","ankleL","ankleR","pelvis"]; // labelled in strip view
+const PARENT = (()=>{ const m={}; for(const [a,b] of BONES) m[b]=a; return m; })();
+function keepBoneLength(pose, child){
+  const p=PARENT[child]; if(!p) return;
+  const P=pose[p], C=pose[child]; const dx=C[0]-P[0], dy=C[1]-P[1];
+  const len=Math.hypot(dx,dy)||1;
+  // reference length from current neutral proportions
+  const ref=neutral(build); const rx=ref[child][0]-ref[p][0], ry=ref[child][1]-ref[p][1];
+  const want=Math.hypot(rx,ry)||len;
+  pose[child]=[P[0]+dx/len*want, P[1]+dy/len*want];
+}
 
 function neutral(b){
   const L=b.limb, H=b.h, W=b.sw, w=b.hw;
@@ -341,9 +351,13 @@ cv.addEventListener("pointermove",e=>{
     const sc=Math.min(r.width/150,r.height/135)*.9, m=dir<0?-1:1;
     const nx=(mx-r.width/2)/(sc*m), ny=(my-r.height*0.55)/sc;
     const pose=move.keys[sel].pose;
+    const old=pose[drag].slice();
     pose[drag]=[Math.round(nx*10)/10,Math.round(ny*10)/10];
-    // clamp the joint whose child was dragged (keeps limb length/bend legal)
-    for(const n in ROM){ if(ROM[n].c===drag) clampBend(pose,n); }
+    keepBoneLength(pose,drag); // no limb lengthening on dragged segment
+    for(const n in ROM){ if(ROM[n].c===drag) clampBend(pose,n); } // keep bend legal
+    // move direct children rigidly so their bone lengths stay fixed
+    const ddx=pose[drag][0]-old[0], ddy=pose[drag][1]-old[1];
+    for(const [a,b] of BONES){ if(a===drag){ pose[b]=[pose[b][0]+ddx, pose[b][1]+ddy]; } }
     render(); return;
   }
   const pose=sample(time); hover=null;
