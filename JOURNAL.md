@@ -72,3 +72,5 @@
   deep-fold knee singularity (176°) which clamp refuses to spin.
 - Drag preserves bone length (parent-child distance locked to neutral build;
   children move rigidly with dragged joint) to prevent limb lengthening.
+- Added CoM/balance readout (segment-mass weighted center of mass vs ankle
+  base of support) shown in HUD and as a 2D marker/projection line.

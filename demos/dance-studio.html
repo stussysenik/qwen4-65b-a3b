@@ -293,17 +293,49 @@ function drawFigure(g,pose,cx,cy,scale,o={}){
     for(const j of KEY_JOINTS){ const [x,y]=P(j); g.fillText(j,x+7,y+3); }
   }
 }
+function comInfo(pose){
+  // rough segment-mass CoM (head 7%, torso 43%, arms 10%, legs 40%)
+  const W={head:0.07,neck:0.02,chest:0.25,pelvis:0.16,shoulderL:0.02,shoulderR:0.02,
+    elbowL:0.02,elbowR:0.02,wristL:0.01,wristR:0.01,hipL:0.08,hipR:0.08,
+    kneeL:0.06,kneeR:0.06,ankleL:0.06,ankleR:0.06};
+  let sx=0,sy=0,sw=0; for(const j of J){const w=W[j]||0.02; sx+=pose[j][0]*w; sy+=pose[j][1]*w; sw+=w;}
+  const cx=sx/sw, cy=sy/sw;
+  // base of support: midpoint/span of ankles (floor-level support)
+  const ax=(pose.ankleL[0]+pose.ankleR[0])/2, ay=Math.max(pose.ankleL[1],pose.ankleR[1]);
+  const half=Math.max(10, Math.abs(pose.ankleL[0]-pose.ankleR[0])/2 + 6);
+  const stable=Math.abs(cx-ax) <= half;
+  return {cx,cy,ax,ay,half,stable};
+}
 function romWarn(pose){
   const v=romViolations(pose);
+  const cm=comInfo(pose);
   const el=document.getElementById("romWarn");
-  if(el) el.textContent=v.length?("⚠ "+v.map(x=>x.joint+" "+x.deg+"°").slice(0,4).join(" · ")+(v.length>4?" …":"")):"✓ joints within range";
-  if(el) el.style.color=v.length?"#b23b2a":"#4a7a4a";
-  return new Set(v.map(x=>x.joint));
+  const romMsg=v.length?("⚠ "+v.map(x=>x.joint+" "+x.deg+"°").slice(0,3).join(" · ")+(v.length>3?" …":"")):"✓ joints within range";
+  const balMsg=cm.stable?" · balance ok":" · ⚠ CoM outside base";
+  if(el){ el.textContent=romMsg+balMsg; el.style.color=(v.length||!cm.stable)?"#b23b2a":"#4a7a4a"; }
+  return {bad:new Set(v.map(x=>x.joint)), cm};
+}
+function drawCom(g,cm,cx,cy,sc,mirror){
+  const m=mirror?-1:1;
+  const x=cx+cm.cx*sc*m, y=cy+cm.cy*sc;
+  const ax=cx+cm.ax*sc*m, ay=cy+cm.ay*sc;
+  const hw=cm.half*sc;
+  g.save();
+  g.strokeStyle=cm.stable?"rgba(74,122,74,.55)":"rgba(214,69,69,.75)";
+  g.lineWidth=2; g.setLineDash([4,3]);
+  g.beginPath(); g.moveTo(ax-hw,ay); g.lineTo(ax+hw,ay); g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle=g.strokeStyle; g.beginPath(); g.moveTo(x,y); g.lineTo(x,ay); g.stroke();
+  g.fillStyle=cm.stable?"#4a7a4a":"#d64545";
+  g.beginPath(); g.arc(x,y,4,0,7); g.fill();
+  g.fillStyle="#68717f"; g.font="10px -apple-system,sans-serif"; g.textAlign="left";
+  g.fillText("CoM",x+6,y-4);
+  g.restore();
 }
 function render(){
   const pose=sample(time);
   if(!pose){ return; }
-  const bad=romWarn(pose);
+  const {bad,cm}=romWarn(pose);
   if(view==="3d"){
     syncRig3(pose,bad); controls3.update(); renderer3.render(scene3,camera3); return;
   }
@@ -329,6 +361,7 @@ function render(){
     }
   }
   drawFigure(ctx,pose,w/2,h*0.55,sc,{labels:document.getElementById("labels").checked,mirror:dir<0,bad});
+  drawCom(ctx,cm,w/2,h*0.55,sc,dir<0);
 }
 /* ---- interaction: joint drag ---- */
 function poseToScreen(pose){
