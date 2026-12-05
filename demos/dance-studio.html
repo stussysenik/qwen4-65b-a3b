@@ -62,7 +62,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
 <body>
 <header>
   <b>Dance Lab</b>
-  <input id="moveName" type="text" value="New move" title="Move name">
+  <input id="moveName" type="text" value="New move" title="Move name" aria-label="Move name">
   <span class="sep"></span>
   <button id="vFront">Front</button>
   <button id="vMirror">Mirror</button>
@@ -75,20 +75,21 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
   <button id="bNext" title="Next key (→)">▶|</button>
   <button id="bEnd" title="Last key">⏭</button>
   <span class="badge" id="speedBadge">1.0×</span>
-  <input id="speed" type="range" min="0.1" max="2.5" step="0.1" value="1" style="width:80px">
+  <input id="speed" type="range" min="0.1" max="2.5" step="0.1" value="1" style="width:80px" aria-label="Playback speed">
   <button id="bLoop" class="on" title="Loop">loop</button>
   <button id="bPing" title="Ping-pong">ping-pong</button>
   <span class="sep"></span>
   <button id="bKey" title="Insert a copy of this pose after it (N)">＋ Key</button>
   <button id="bDup">⧉</button>
   <button id="bDel" class="danger" title="Delete key">␡</button>
-  <select id="ease">
+  <button id="bClamp" title="Clamp this pose to anatomical joint limits (C)">Clamp</button>
+  <select id="ease" aria-label="Easing">
     <option value="smooth">ease in-out</option>
     <option value="linear">linear</option>
     <option value="hold">hold</option>
   </select>
   <span class="sep"></span>
-  <select id="preset"><option value="">presets…</option></select>
+  <select id="preset" aria-label="Load preset"><option value="">presets…</option></select>
   <button id="bJson">Export JSON</button>
   <button id="bImport">Import</button>
   <button id="bCopy">Copy</button>
@@ -99,19 +100,19 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
   <div id="stage" class="threed">
     <canvas id="cv"></canvas>
     <div id="stage3d"></div>
-    <div id="hud">drag joints · <b>space</b> play · <b>←/→</b> keys · <b>N</b> new key</div>
+    <div id="hud">drag joints · <b>space</b> play · <b>←/→</b> keys · <b>N</b> new key · <b>C</b> clamp <span id="romWarn" style="margin-left:8px;color:#b23b2a;font-weight:600"></span></div>
   </div>
   <aside>
     <h3>Build</h3>
-    <div class="row"><label>Height</label><input type="range" id="bH" min="0.8" max="1.2" step="0.01" value="1"><output id="oH">1.00</output></div>
-    <div class="row"><label>Shoulders</label><input type="range" id="bW" min="0.7" max="1.4" step="0.01" value="1"><output id="oW">1.00</output></div>
-    <div class="row"><label>Hips</label><input type="range" id="bP" min="0.7" max="1.4" step="0.01" value="1"><output id="oP">1.00</output></div>
-    <div class="row"><label>Limb length</label><input type="range" id="bL" min="0.75" max="1.3" step="0.01" value="1"><output id="oL">1.00</output></div>
-    <div class="row"><label>Head</label><input type="range" id="bHead" min="0.7" max="1.5" step="0.01" value="1"><output id="oHead">1.00</output></div>
+    <div class="row"><label for="bH">Height</label><input type="range" id="bH" min="0.8" max="1.2" step="0.01" value="1"><output id="oH">1.00</output></div>
+    <div class="row"><label for="bW">Shoulders</label><input type="range" id="bW" min="0.7" max="1.4" step="0.01" value="1"><output id="oW">1.00</output></div>
+    <div class="row"><label for="bP">Hips</label><input type="range" id="bP" min="0.7" max="1.4" step="0.01" value="1"><output id="oP">1.00</output></div>
+    <div class="row"><label for="bL">Limb length</label><input type="range" id="bL" min="0.75" max="1.3" step="0.01" value="1"><output id="oL">1.00</output></div>
+    <div class="row"><label for="bHead">Head</label><input type="range" id="bHead" min="0.7" max="1.5" step="0.01" value="1"><output id="oHead">1.00</output></div>
     <div class="row" style="color:var(--mut);font-size:11px">Build shapes the neutral pose and resets</div>
     <div class="row"><button id="bNeutral" style="flex:1">Reset key to neutral</button></div>
     <h3>Selected key</h3>
-    <div class="row"><label>Hold (ms)</label><input type="number" id="kMs" min="60" step="20" value="600" style="width:70px"></div>
+    <div class="row"><label for="kMs">Hold (ms)</label><input type="number" id="kMs" min="60" step="20" value="600" style="width:70px"></div>
     <div class="row"><label><input type="checkbox" id="labels" checked> joint labels</label></div>
     <div class="row"><label><input type="checkbox" id="ghosts" checked> ghost neighbours</label></div>
     <h3>Keys <span class="badge" id="keyCount">0</span></h3>
@@ -149,7 +150,7 @@ function neutral(b){
   const shL=[-15*W,-50*H], elL=[shL[0]-4, shL[1]+22*L], wrL=[elL[0]-2, elL[1]+20*L];
   const shR=[ 15*W,-50*H], elR=[shR[0]+4, shR[1]+22*L], wrR=[elR[0]+2, elR[1]+20*L];
   const hpL=[-8*w,2], knL=[hpL[0]-1, hpL[1]+26*L], anL=[knL[0], knL[1]+26*L];
-  const hpR=[ 8*w,2], knR=[hpR[0]+1, hpR[1]+26*L], anR=[hpR[0], hpR[1]+26*L];
+  const hpR=[ 8*w,2], knR=[hpR[0]+1, hpR[1]+26*L], anR=[knR[0], knR[1]+26*L];
   const nk=[0,-54*H];
   return {pelvis:[0,0], chest:[0,-40*H], neck:nk, head:[0, nk[1]-9-6*b.head],
     shoulderL:shL, elbowL:elL, wristL:wrL, shoulderR:shR, elbowR:elR, wristR:wrR,
@@ -161,6 +162,54 @@ function keyed(ms,ease,over,build){
   for(const k in over) pose[k]=[over[k][0],over[k][1]];
   return {ms,ease,pose};
 }
+
+/* ---- anatomical ROM (deg from neutral) ---------------------------------
+   Signed bend at joint B between B->A and B->C (real points only; wrist,
+   ankle, head-tip are endpoints so they are not faked). Limits are
+   conservative human ranges (CV/anatomy: hinge joints ~0-150 flexion,
+   shoulders/hips ball joints, neck/chest limited). Breakdancing floor poses
+   get wider hip/shoulder allowance but knees/elbows keep a no-hyperextend
+   guard. `romViolations()` flags; `clampBend()` rotates C around B to the
+   nearest allowed angle (bone length preserved).                            */
+const ROM={
+  chest:     {a:"pelvis",   c:"neck",   min:-40,  max:55},
+  neck:      {a:"chest",    c:"head",   min:-55,  max:65},
+  shoulderL: {a:"chest",    c:"elbowL", min:-185, max:185},
+  shoulderR: {a:"chest",    c:"elbowR", min:-185, max:185},
+  elbowL:    {a:"shoulderL",c:"wristL", min:-15,  max:155},  // flexion positive (left)
+  elbowR:    {a:"shoulderR",c:"wristR", min:-155, max:15},   // flexion negative (right, mirrored)
+  hipL:      {a:"pelvis",   c:"kneeL",  min:-170, max:170},
+  hipR:      {a:"pelvis",   c:"kneeR",  min:-170, max:170},
+  kneeL:     {a:"hipL",     c:"ankleL", min:-180, max:15},   // flexion negative; small hyperext ok
+  kneeR:     {a:"hipR",     c:"ankleR", min:-15,  max:180}   // flexion positive (mirrored)
+};
+const wrapPi=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a;};
+function bendRaw(p,n){const r=ROM[n],B=p[n],A=p[r.a],C=p[r.c];
+  const ux=A[0]-B[0],uy=A[1]-B[1],vx=C[0]-B[0],vy=C[1]-B[1];
+  return Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);}
+const ROM0=(()=>{const p=neutral({h:1,sw:1,hw:1,limb:1,head:1}),o={};
+  for(const n in ROM)o[n]=bendRaw(p,n);return o;})();
+function bendDeg(pose,n){return wrapPi(bendRaw(pose,n)-ROM0[n])*180/Math.PI;}
+function romViolations(pose){const out=[];
+  for(const n in ROM){const b=bendDeg(pose,n),r=ROM[n];
+    if(b<r.min-1||b>r.max+1)out.push({joint:n,deg:Math.round(b),min:r.min,max:r.max});}
+  return out;}
+function clampBend(pose,n){ // rotate child C around B to nearest legal bend; preserves bone length
+  const r=ROM[n]; if(!r) return false;
+  const b=bendDeg(pose,n), clamped=Math.max(r.min,Math.min(r.max,b));
+  if(clamped===b) return false;
+  let delta=(clamped-b)*Math.PI/180;
+  // if the shortest path crosses the wrap boundary, take the short way
+  if(delta>Math.PI) delta-=2*Math.PI; if(delta<-Math.PI) delta+=2*Math.PI;
+  // near-180° fold is a projection singularity; don't spin the limb
+  if(Math.abs(b)>165) return false;
+  if(Math.abs(delta)>2.6) return false; // >~149° correction is likely a sign/wrap artifact
+  const B=pose[n], C=pose[r.c]; const dx=C[0]-B[0], dy=C[1]-B[1];
+  const cs=Math.cos(delta), sn=Math.sin(delta);
+  pose[r.c]=[B[0]+dx*cs-dy*sn, B[1]+dx*sn+dy*cs];
+  return true;
+}
+function clampPose(pose){ let hit=0; for(const n in ROM){ if(clampBend(pose,n)) hit++; } return hit; }
 
 /* ---- state ---- */
 let build = {h:1,sw:1,hw:1,limb:1,head:1};
@@ -218,9 +267,11 @@ function drawFigure(g,pose,cx,cy,scale,o={}){
   g.lineWidth=(o.ghost?3:5)*Math.max(.6,scale/2.2);
   for(const [a,b] of BONES){ const A=P(a),B=P(b); g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
   const r=(o.ghost?2.5:3.5)*Math.max(.6,scale/2.2);
+  const bad=o.bad||null;
   for(const j of J){
     const [x,y]=P(j);
-    g.fillStyle=o.ghost?"rgba(36,86,230,.25)":(j===hover?"#e6642a":"#2456e6");
+    const v=bad&&bad.has(j);
+    g.fillStyle=o.ghost?"rgba(36,86,230,.25)":(j===hover?"#e6642a":(v?"#d64545":"#2456e6"));
     g.beginPath(); g.arc(x,y,r,0,7); g.fill();
   }
   const [hx,hy]=P("head"), hr=11*scale*Math.max(.7,build.head)*.9;
@@ -232,11 +283,19 @@ function drawFigure(g,pose,cx,cy,scale,o={}){
     for(const j of KEY_JOINTS){ const [x,y]=P(j); g.fillText(j,x+7,y+3); }
   }
 }
+function romWarn(pose){
+  const v=romViolations(pose);
+  const el=document.getElementById("romWarn");
+  if(el) el.textContent=v.length?("⚠ "+v.map(x=>x.joint+" "+x.deg+"°").slice(0,4).join(" · ")+(v.length>4?" …":"")):"✓ joints within range";
+  if(el) el.style.color=v.length?"#b23b2a":"#4a7a4a";
+  return new Set(v.map(x=>x.joint));
+}
 function render(){
   const pose=sample(time);
   if(!pose){ return; }
+  const bad=romWarn(pose);
   if(view==="3d"){
-    syncRig3(pose); controls3.update(); renderer3.render(scene3,camera3); return;
+    syncRig3(pose,bad); controls3.update(); renderer3.render(scene3,camera3); return;
   }
   const w=cv.getBoundingClientRect().width, h=cv.getBoundingClientRect().height;
   ctx.clearRect(0,0,w,h);
@@ -244,7 +303,8 @@ function render(){
     const n=move.keys.length, cw=w/Math.max(n,1);
     const sc=Math.min(cw/70,h/130)*.92;
     move.keys.forEach((k,i)=>{
-      drawFigure(ctx,k.pose,cw*i+cw/2,h*0.55,sc,{labels:true,mirror:dir<0});
+      const kb=new Set(romViolations(k.pose).map(x=>x.joint));
+      drawFigure(ctx,k.pose,cw*i+cw/2,h*0.55,sc,{labels:true,mirror:dir<0,bad:kb});
       ctx.fillStyle=i===sel?"#e6642a":"#68717f"; ctx.font="600 11px -apple-system,sans-serif";
       ctx.textAlign="center"; ctx.fillText((i+1)+"",cw*i+cw/2,h*0.55+ (95*sc)+14);
     });
@@ -258,7 +318,7 @@ function render(){
       drawFigure(ctx,keys[Math.min(keys.length-1,sel+1)].pose,w/2,h*0.55,sc,{ghost:true,mirror:dir<0});
     }
   }
-  drawFigure(ctx,pose,w/2,h*0.55,sc,{labels:document.getElementById("labels").checked,mirror:dir<0});
+  drawFigure(ctx,pose,w/2,h*0.55,sc,{labels:document.getElementById("labels").checked,mirror:dir<0,bad});
 }
 /* ---- interaction: joint drag ---- */
 function poseToScreen(pose){
@@ -278,11 +338,13 @@ cv.addEventListener("pointerdown",e=>{
 cv.addEventListener("pointermove",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   if(drag){
-    const pose=sample(time), S=poseToScreen(pose);
     const sc=Math.min(r.width/150,r.height/135)*.9, m=dir<0?-1:1;
     const nx=(mx-r.width/2)/(sc*m), ny=(my-r.height*0.55)/sc;
-    move.keys[sel].pose[drag]=[Math.round(nx*10)/10,Math.round(ny*10)/10];
-    render(); refreshList(); return;
+    const pose=move.keys[sel].pose;
+    pose[drag]=[Math.round(nx*10)/10,Math.round(ny*10)/10];
+    // clamp the joint whose child was dragged (keeps limb length/bend legal)
+    for(const n in ROM){ if(ROM[n].c===drag) clampBend(pose,n); }
+    render(); return;
   }
   const pose=sample(time); hover=null;
   if(pose && view!=="strip"){
@@ -291,7 +353,7 @@ cv.addEventListener("pointermove",e=>{
   }
   cv.style.cursor=hover?"grab":"default"; render();
 });
-cv.addEventListener("pointerup",()=>{ if(drag){ drag=null; refreshList(); } });
+cv.addEventListener("pointerup",()=>{ if(drag){ drag=null; refreshList(); render(); } });
 cv.addEventListener("dblclick",e=>{ if(view==="strip"){ /* select strip key */
   const r=cv.getBoundingClientRect(), cw=r.width/Math.max(move.keys.length,1);
   const i=Math.floor((e.clientX-r.left)/cw); if(i>=0&&i<move.keys.length){ sel=i; refreshList(); render(); }
@@ -356,6 +418,8 @@ document.getElementById("bNext").onclick=()=>gotoKey(1);
 document.getElementById("bLoop").onclick=e=>{ loop=!loop; e.target.classList.toggle("on",loop); };
 document.getElementById("bPing").onclick=e=>{ pingpong=!pingpong; dir=1; e.target.classList.toggle("on",pingpong); };
 document.getElementById("speed").oninput=e=>{ speed=+e.target.value; document.getElementById("speedBadge").textContent=speed.toFixed(1)+"×"; };
+function clampCurrent(){ const k=move.keys[sel]; if(!k) return; clampPose(k.pose); render(); }
+document.getElementById("bClamp").onclick=clampCurrent;
 
 /* ---- keyboard ---- */
 window.addEventListener("keydown",e=>{
@@ -364,6 +428,7 @@ window.addEventListener("keydown",e=>{
   else if(e.key==="ArrowLeft") gotoKey(-1);
   else if(e.key==="ArrowRight") gotoKey(1);
   else if(e.key==="n"||e.key==="N") addKey();
+  else if(e.key==="c"||e.key==="C") clampCurrent();
   else if(e.key==="Delete"||e.key==="Backspace") delKey();
 });
 
@@ -551,7 +616,8 @@ const BONE_R={"pelvis-chest":0.085,"chest-neck":0.05,"neck-head":0.042,
 const ZOFF={chest:1.5,neck:1,head:2,elbowL:-4,elbowR:-4,wristL:-6,wristR:-6,
   kneeL:3.5,kneeR:3.5,ankleL:6,ankleR:6};
 const bodyMat=new THREE.MeshStandardMaterial({color:0xe8ebf2,roughness:0.55,metalness:0.05});
-const jointMat=new THREE.MeshStandardMaterial({color:0x2456e6,roughness:0.4,metalness:0.1});
+const jointMatOk=new THREE.MeshStandardMaterial({color:0x2456e6,roughness:0.4,metalness:0.1});
+const jointMatBad=new THREE.MeshStandardMaterial({color:0xd64545,roughness:0.35,metalness:0.1,emissive:0x661111});
 const rig3=new THREE.Group(); scene3.add(rig3);
 const boneMesh={}, jointMesh={};
 const cylGeo=new THREE.CylinderGeometry(1,1,1,10), sphGeo=new THREE.SphereGeometry(1,16,12);
@@ -560,14 +626,14 @@ for(const [a,b] of BONES){
   boneMesh[a+"-"+b]=m; rig3.add(m);
 }
 for(const j of J){
-  const s=new THREE.Mesh(sphGeo,jointMat); s.castShadow=true; s.scale.setScalar(0.052);
+  const s=new THREE.Mesh(sphGeo,jointMatOk); s.castShadow=true; s.scale.setScalar(0.052);
   jointMesh[j]=s; rig3.add(s);
 }
 const headMesh3=new THREE.Mesh(sphGeo,bodyMat); headMesh3.castShadow=true; rig3.add(headMesh3);
 const UP3=new THREE.Vector3(0,1,0);
 const _va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vd=new THREE.Vector3();
 const jointV=(pose,j,out)=>out.set(pose[j][0]*WORLD*(dir<0?-1:1),HIP_Y-pose[j][1]*WORLD,(ZOFF[j]||0)*WORLD);
-function syncRig3(pose){
+function syncRig3(pose,bad){
   for(const [a,b] of BONES){
     const A=jointV(pose,a,_va),B=jointV(pose,b,_vb);
     _vd.subVectors(B,A); const len=Math.max(_vd.length(),0.001);
@@ -576,7 +642,10 @@ function syncRig3(pose){
     m.quaternion.setFromUnitVectors(UP3,_vd.normalize());
     m.scale.set(r,len,r);
   }
-  for(const j of J) jointMesh[j].position.copy(jointV(pose,j,_va));
+  for(const j of J){
+    const s=jointMesh[j]; s.position.copy(jointV(pose,j,_va));
+    s.material=(bad&&bad.has(j))?jointMatBad:jointMatOk;
+  }
   headMesh3.position.copy(jointV(pose,"head",_va));
   const hr=0.105*build.head;
   headMesh3.scale.set(hr,hr*1.15,hr);
@@ -590,7 +659,8 @@ fitCanvas(); window.addEventListener("resize",fitCanvas);
 fit3(); setViewButtons();
 /* module scope is private; expose a small handle for scripted checks */
 window.__ds={get view(){return view},get time(){return time},get playing(){return playing},
-  get keys(){return move.keys.length},sample,render,refreshAll};
+  get keys(){return move.keys.length},sample,render,refreshAll,
+  bendDeg,romViolations,clampPose,clampCurrent,PRESETS};
 refreshAll();
 
 /*PART5*/

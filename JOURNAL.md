@@ -55,3 +55,18 @@
   issues), canvas 2060×2217, playback advances/pauses, front/strip/3D and
   mirror switching all pass, crouch key renders crouched. Shots:
   `demos/dance-studio-3d.png`, `demos/dance-studio-3d-crouch.png`.
+
+## 2026-12-05 — anatomical ROM constraints
+
+- Fixed neutral pose: right ankle was derived from hip (horizontal shin) in
+  both prior commits; now derived from knee like the left side.
+- Added per-joint ROM table (deg from neutral, real CV/anatomy ranges) for
+  chest/neck/shoulders/elbows/hips/knees; wrists/ankles/head-tip omitted (no
+  distal point). `romViolations()` flags out-of-range joints; HUD shows a
+  live warning.
+- Drag clamps the moved joint to its allowed bend; "Clamp" button / `C` key
+  clamps the selected key. 2D joints and 3D joint markers turn red on
+  violation. `window.__ds` exposes `bendDeg/romViolations/clampPose`.
+- A11y: form controls given `aria-label`/`for` associations.
+- Verified: Top rock + Arm wave presets pass ROM; Baby freeze flags only the
+  deep-fold knee singularity (176°) which clamp refuses to spin.
