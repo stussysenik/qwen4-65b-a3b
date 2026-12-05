@@ -38,3 +38,20 @@
 
 - Bumped default `CTX` from `65536` to `98304` in `run-qwen4.sh` after a
   `65580 > 65536` context overflow; restarted server (PID 85298, `/health` ok).
+
+## 2026-12-05 — dance studio 3D layer
+
+- Converted `demos/dance-studio.html` to an ES module with a three.js
+  import map (`three@0.160.0` + addons, jsdelivr); 2D engine untouched.
+- Added `#stage3d` with WebGLRenderer, PCF soft shadows, ambient + key
+  directional (shadow-casting) + blue rim lights, circle floor and grid;
+  orbit camera at `(0.7,1.5,4.6)` targeting `(0,0.95,0)`.
+- Procedural capsule rig: 15 cylinder bones (per-bone radii in `BONE_R`),
+  16 blue joint spheres, elliptical head, driven by the same pose keyframes
+  via `syncRig3()`; per-joint `ZOFF` gives the side view real depth.
+- `view = "3d"` is the default; `v3d` button toggles, `setViewButtons()`
+  centralises button state; `render()` and the tick loop branch on view.
+- Verified in Chrome: console clean (only the known 6 a11y form-label
+  issues), canvas 2060×2217, playback advances/pauses, front/strip/3D and
+  mirror switching all pass, crouch key renders crouched. Shots:
+  `demos/dance-studio-3d.png`, `demos/dance-studio-3d-crouch.png`.

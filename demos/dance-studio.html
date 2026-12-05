@@ -27,6 +27,10 @@ main{flex:1;display:flex;min-height:0}
 #stage{flex:1;position:relative;min-width:0;background:
   linear-gradient(180deg,#fbfcfe 0%,#eef1f6 100%)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stage3d{position:absolute;inset:0}
+#stage3d canvas{width:100%;height:100%;display:block;touch-action:none}
+#stage.threed #cv{display:none}
+#stage:not(.threed) #stage3d{display:none}
 #hud{position:absolute;left:10px;bottom:8px;color:var(--mut);pointer-events:none;font-size:11px}
 #hud b{color:var(--ink)}
 aside{width:250px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px}
@@ -60,9 +64,10 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
   <b>Dance Lab</b>
   <input id="moveName" type="text" value="New move" title="Move name">
   <span class="sep"></span>
-  <button id="vFront" class="on">Front</button>
+  <button id="vFront">Front</button>
   <button id="vMirror">Mirror</button>
   <button id="vStrip">Strip</button>
+  <button id="v3d" class="on">3D</button>
   <span class="sep"></span>
   <button id="bStart" title="First key">⏮</button>
   <button id="bPrev" title="Previous key (←)">◀</button>
@@ -91,8 +96,9 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
   <input id="fileIn" type="file" accept=".json,application/json" style="display:none">
 </header>
 <main>
-  <div id="stage">
+  <div id="stage" class="threed">
     <canvas id="cv"></canvas>
+    <div id="stage3d"></div>
     <div id="hud">drag joints · <b>space</b> play · <b>←/→</b> keys · <b>N</b> new key</div>
   </div>
   <aside>
@@ -116,8 +122,17 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px
   <div id="tlWrap"><div id="playhead" style="left:0"></div></div>
   <div id="tlMeta"><span id="tlPos">0 ms</span><span id="tlTot">0 ms total</span></div>
 </footer>
-<script>
-"use strict";
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 /* ---- rig model: 16 joints, pelvis at origin, y grows downward ---- */
 const J = ["pelvis","chest","neck","head","shoulderL","elbowL","wristL",
            "shoulderR","elbowR","wristR","hipL","kneeL","ankleL","hipR","kneeR","ankleR"];
@@ -151,7 +166,7 @@ function keyed(ms,ease,over,build){
 let build = {h:1,sw:1,hw:1,limb:1,head:1};
 let move = {name:"New move", keys:[]};
 let sel = 0, time = 0, playing = false, speed = 1, loop = true, pingpong = false;
-let view = "front", dir = 1;
+let view = "3d", dir = 1;
 let hover = null, drag = null;
 
 /* ---- presets: hand-frozen cheat-sheet moves ---- */
@@ -218,10 +233,13 @@ function drawFigure(g,pose,cx,cy,scale,o={}){
   }
 }
 function render(){
-  const w=cv.getBoundingClientRect().width, h=cv.getBoundingClientRect().height;
-  ctx.clearRect(0,0,w,h);
   const pose=sample(time);
   if(!pose){ return; }
+  if(view==="3d"){
+    syncRig3(pose); controls3.update(); renderer3.render(scene3,camera3); return;
+  }
+  const w=cv.getBoundingClientRect().width, h=cv.getBoundingClientRect().height;
+  ctx.clearRect(0,0,w,h);
   if(view==="strip"){
     const n=move.keys.length, cw=w/Math.max(n,1);
     const sc=Math.min(cw/70,h/130)*.92;
@@ -318,7 +336,9 @@ function tick(ts){
     if(pingpong && dir<0 && time>=tot){ dir=1; time=tot; }
     if(time>=tot){ if(loop){ time=pingpong?tot:0; if(pingpong) dir=-dir; } else { time=tot; playing=false; setPlayBtn(); } }
     renderTimeline(); render();
-  } else last=ts;
+  } else { last=ts;
+    if(view==="3d"){ controls3.update(); renderer3.render(scene3,camera3); }
+  }
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -408,19 +428,18 @@ presetSel.onchange = e => {
 };
 
 /* ---- view + name ---- */
-document.getElementById("vFront").onclick=e=>{
-  view="front"; e.target.classList.add("on");
-  document.getElementById("vStrip").classList.remove("on"); render();
-};
-document.getElementById("vStrip").onclick=e=>{
-  view = view==="strip" ? "front" : "strip";
-  e.target.classList.toggle("on", view==="strip");
-  document.getElementById("vFront").classList.toggle("on", view==="front");
-  render();
-};
-document.getElementById("vMirror").onclick=e=>{
-  dir = -dir; e.target.classList.toggle("on", dir<0); render();
-};
+function setViewButtons(){
+  document.getElementById("v3d").classList.toggle("on",view==="3d");
+  document.getElementById("vFront").classList.toggle("on",view==="front");
+  document.getElementById("vStrip").classList.toggle("on",view==="strip");
+  document.getElementById("vMirror").classList.toggle("on",dir<0);
+  stageEl.classList.toggle("threed",view==="3d");
+  if(view==="3d") fit3();
+}
+document.getElementById("v3d").onclick=()=>{ view=view==="3d"?"front":"3d"; setViewButtons(); render(); };
+document.getElementById("vFront").onclick=()=>{ view="front"; setViewButtons(); render(); };
+document.getElementById("vStrip").onclick=()=>{ view=view==="strip"?"front":"strip"; setViewButtons(); render(); };
+document.getElementById("vMirror").onclick=()=>{ dir=-dir; setViewButtons(); render(); };
 document.getElementById("moveName").oninput = e => { move.name = e.target.value; };
 
 /* ---- export / import ---- */
@@ -483,11 +502,95 @@ document.getElementById("bPng").onclick = () => {
   });
 };
 
+/* ---- 3D studio: three.js scene, capsule rig, orbit camera ---- */
+const WORLD=0.0138, HIP_Y=0.82;            // pose units -> metres; pelvis height
+const stageEl=document.getElementById("stage"), stage3dEl=document.getElementById("stage3d");
+const renderer3=new THREE.WebGLRenderer({antialias:true});
+renderer3.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer3.shadowMap.enabled=true; renderer3.shadowMap.type=THREE.PCFSoftShadowMap;
+stage3dEl.appendChild(renderer3.domElement);
+const scene3=new THREE.Scene();
+scene3.background=new THREE.Color(0x141821);
+scene3.fog=new THREE.Fog(0x141821,9,26);
+const camera3=new THREE.PerspectiveCamera(45,1,0.1,100);
+camera3.position.set(0.7,1.5,4.6);
+const controls3=new OrbitControls(camera3,renderer3.domElement);
+controls3.target.set(0,0.95,0);
+controls3.enableDamping=true; controls3.dampingFactor=0.08;
+controls3.minDistance=1.4; controls3.maxDistance=12;
+controls3.maxPolarAngle=Math.PI*0.52;
+scene3.add(new THREE.AmbientLight(0x93a4c4,0.55));
+const key3=new THREE.DirectionalLight(0xffffff,1.7);
+key3.position.set(3.5,6,4); key3.castShadow=true;
+key3.shadow.mapSize.set(1024,1024);
+key3.shadow.camera.left=-4; key3.shadow.camera.right=4;
+key3.shadow.camera.top=5; key3.shadow.camera.bottom=-2;
+scene3.add(key3);
+const rim3=new THREE.DirectionalLight(0x5f7dff,0.6);
+rim3.position.set(-4,3,-3.5); scene3.add(rim3);
+const floor3=new THREE.Mesh(new THREE.CircleGeometry(7,48),
+  new THREE.MeshStandardMaterial({color:0x1b202c,roughness:0.92}));
+floor3.rotation.x=-Math.PI/2; floor3.receiveShadow=true; scene3.add(floor3);
+const grid3=new THREE.GridHelper(14,28,0x2b3242,0x212836);
+grid3.position.y=0.002; scene3.add(grid3);
+function fit3(){
+  const r=stage3dEl.getBoundingClientRect();
+  if(r.width<2||r.height<2) return;
+  camera3.aspect=r.width/r.height; camera3.updateProjectionMatrix();
+  renderer3.setSize(r.width,r.height);
+}
+window.addEventListener("resize",fit3);
+
+/* ---- capsule rig: cylinder bones + sphere joints, driven by the 2D pose ---- */
+const BONE_R={"pelvis-chest":0.085,"chest-neck":0.05,"neck-head":0.042,
+  "chest-shoulderL":0.05,"chest-shoulderR":0.05,"shoulderL-elbowL":0.045,
+  "shoulderR-elbowR":0.045,"elbowL-wristL":0.037,"elbowR-wristR":0.037,
+  "pelvis-hipL":0.06,"pelvis-hipR":0.06,"hipL-kneeL":0.06,"hipR-kneeR":0.06,
+  "kneeL-ankleL":0.048,"kneeR-ankleR":0.048};
+/* depth in pose units so the side view reads as a body, not a flat stick */
+const ZOFF={chest:1.5,neck:1,head:2,elbowL:-4,elbowR:-4,wristL:-6,wristR:-6,
+  kneeL:3.5,kneeR:3.5,ankleL:6,ankleR:6};
+const bodyMat=new THREE.MeshStandardMaterial({color:0xe8ebf2,roughness:0.55,metalness:0.05});
+const jointMat=new THREE.MeshStandardMaterial({color:0x2456e6,roughness:0.4,metalness:0.1});
+const rig3=new THREE.Group(); scene3.add(rig3);
+const boneMesh={}, jointMesh={};
+const cylGeo=new THREE.CylinderGeometry(1,1,1,10), sphGeo=new THREE.SphereGeometry(1,16,12);
+for(const [a,b] of BONES){
+  const m=new THREE.Mesh(cylGeo,bodyMat); m.castShadow=true;
+  boneMesh[a+"-"+b]=m; rig3.add(m);
+}
+for(const j of J){
+  const s=new THREE.Mesh(sphGeo,jointMat); s.castShadow=true; s.scale.setScalar(0.052);
+  jointMesh[j]=s; rig3.add(s);
+}
+const headMesh3=new THREE.Mesh(sphGeo,bodyMat); headMesh3.castShadow=true; rig3.add(headMesh3);
+const UP3=new THREE.Vector3(0,1,0);
+const _va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vd=new THREE.Vector3();
+const jointV=(pose,j,out)=>out.set(pose[j][0]*WORLD*(dir<0?-1:1),HIP_Y-pose[j][1]*WORLD,(ZOFF[j]||0)*WORLD);
+function syncRig3(pose){
+  for(const [a,b] of BONES){
+    const A=jointV(pose,a,_va),B=jointV(pose,b,_vb);
+    _vd.subVectors(B,A); const len=Math.max(_vd.length(),0.001);
+    const m=boneMesh[a+"-"+b],r=BONE_R[a+"-"+b];
+    m.position.copy(A).addScaledVector(_vd,0.5);
+    m.quaternion.setFromUnitVectors(UP3,_vd.normalize());
+    m.scale.set(r,len,r);
+  }
+  for(const j of J) jointMesh[j].position.copy(jointV(pose,j,_va));
+  headMesh3.position.copy(jointV(pose,"head",_va));
+  const hr=0.105*build.head;
+  headMesh3.scale.set(hr,hr*1.15,hr);
+}
+
 /* ---- boot ---- */
 move={name:"Top rock",keys:PRESETS["Top rock"]().keys};
 document.getElementById("moveName").value=move.name;
 presetSel.value="Top rock";
 fitCanvas(); window.addEventListener("resize",fitCanvas);
+fit3(); setViewButtons();
+/* module scope is private; expose a small handle for scripted checks */
+window.__ds={get view(){return view},get time(){return time},get playing(){return playing},
+  get keys(){return move.keys.length},sample,render,refreshAll};
 refreshAll();
 
 /*PART5*/
