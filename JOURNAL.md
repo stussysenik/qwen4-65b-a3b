@@ -33,3 +33,8 @@
   `ThrottleInterval` 30s, logs in `logs/`) for macOS self-recovery.
 - Restarted server manually (PID 51143, `/health` ok) with new flags; no
   remote configured so nothing pushed.
+
+## 2026-12-05 — raise context limit
+
+- Bumped default `CTX` from `65536` to `98304` in `run-qwen4.sh` after a
+  `65580 > 65536` context overflow; restarted server (PID 85298, `/health` ok).

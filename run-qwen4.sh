@@ -10,8 +10,8 @@ MMPROJ="$MODEL_DIR/mmproj-F16.gguf"
 # Non-thinking:            temp 0.7, top_p 0.80, top_k 20, min_p 0.0, presence_penalty 1.5, repeat_penalty 1.0
 MODE="${1:-think}" # think | fast
 
-# 32 GB Mac: 64k context fits with ~30 GiB weights; raise only if you have headroom (e.g. CTX=131072).
-CTX="${CTX:-65536}"
+# 32 GB Mac: 96k is a compromise (weights ~30 GiB + q4_0 KV). Lower to 65536 if you hit memory pressure; raise only with headroom.
+CTX="${CTX:-98304}"
 KV_TYPE="${KV_TYPE:-q4_0}"    # q8_0 quality | q4_0 more context headroom
 # Lazy loads tensors on demand (faster server start, slower first prompt). Set LAZY=0 for slower start / faster first prompt.
 LAZY="${LAZY:-1}"
