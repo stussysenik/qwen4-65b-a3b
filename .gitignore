@@ -1,0 +1,16 @@
+# model weights / caches
+models/
+.cache/
+
+# local binaries
+bin/
+
+# runtime logs
+logs/
+*.log
+
+# macOS
+.DS_Store
+
+# temp
+/tmp/

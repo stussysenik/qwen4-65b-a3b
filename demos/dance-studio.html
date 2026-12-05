@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dance Lab — move animator &amp; cheat sheet</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --line:#d8dce3; --hair:#e7eaef;
+  --ink:#1c2330; --mut:#68717f; --acc:#2456e6; --acc2:#e6642a; --ok:#1a9e55;
+  --kf:#2456e6; --kf-sel:#e6642a; --play:#111520;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:12px/1.45 -apple-system,"SF Pro Text",Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 9px;cursor:pointer}
+button:hover{border-color:#aab2bf}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger:hover{border-color:#c0392b;color:#c0392b}
+input[type=text],input[type=number],select{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header b{font-size:13px;letter-spacing:.02em;margin-right:4px}
+header .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+#moveName{width:150px;font-weight:600}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;background:
+  linear-gradient(180deg,#fbfcfe 0%,#eef1f6 100%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;left:10px;bottom:8px;color:var(--mut);pointer-events:none;font-size:11px}
+#hud b{color:var(--ink)}
+aside{width:250px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px}
+aside h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:12px 0 6px}
+aside h3:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:6px;margin:4px 0}
+.row label{flex:1;color:var(--mut)}
+.row output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.row input[type=range]{flex:1.4}
+#keyList{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.krow{display:flex;align-items:center;gap:6px;border:1px solid var(--hair);border-radius:5px;padding:3px 7px;cursor:pointer;background:#fff}
+.krow.sel{border-color:var(--kf-sel);box-shadow:0 0 0 1px var(--kf-sel)}
+.krow .n{font-weight:700;width:26px;color:var(--kf)}
+.krow.sel .n{color:var(--kf-sel)}
+.krow .ms{color:var(--mut);font-variant-numeric:tabular-nums}
+.krow .sp{flex:1}
+.krow button{padding:1px 6px;font-size:11px}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px 12px}
+#tlWrap{position:relative;height:44px;border:1px solid var(--line);border-radius:6px;background:
+  repeating-linear-gradient(90deg,transparent 0 47px,var(--hair) 47px 48px);cursor:pointer;touch-action:none}
+.diamond{position:absolute;top:12px;width:14px;height:14px;background:var(--kf);border:2px solid #fff;border-radius:3px;transform:translateX(-7px) rotate(45deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.diamond.sel{background:var(--kf-sel)}
+.diamond .t{position:absolute;top:-16px;left:50%;transform:translateX(-50%) rotate(-45deg);font-size:10px;color:var(--mut);white-space:nowrap}
+#playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--play);pointer-events:none}
+#tlMeta{display:flex;justify-content:space-between;color:var(--mut);margin-top:4px;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;background:var(--hair);border-radius:4px;padding:1px 6px;font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <b>Dance Lab</b>
+  <input id="moveName" type="text" value="New move" title="Move name">
+  <span class="sep"></span>
+  <button id="vFront" class="on">Front</button>
+  <button id="vMirror">Mirror</button>
+  <button id="vStrip">Strip</button>
+  <span class="sep"></span>
+  <button id="bStart" title="First key">⏮</button>
+  <button id="bPrev" title="Previous key (←)">◀</button>
+  <button id="bPlay" title="Play/pause (space)">▶</button>
+  <button id="bNext" title="Next key (→)">▶|</button>
+  <button id="bEnd" title="Last key">⏭</button>
+  <span class="badge" id="speedBadge">1.0×</span>
+  <input id="speed" type="range" min="0.1" max="2.5" step="0.1" value="1" style="width:80px">
+  <button id="bLoop" class="on" title="Loop">loop</button>
+  <button id="bPing" title="Ping-pong">ping-pong</button>
+  <span class="sep"></span>
+  <button id="bKey" title="Insert a copy of this pose after it (N)">＋ Key</button>
+  <button id="bDup">⧉</button>
+  <button id="bDel" class="danger" title="Delete key">␡</button>
+  <select id="ease">
+    <option value="smooth">ease in-out</option>
+    <option value="linear">linear</option>
+    <option value="hold">hold</option>
+  </select>
+  <span class="sep"></span>
+  <select id="preset"><option value="">presets…</option></select>
+  <button id="bJson">Export JSON</button>
+  <button id="bImport">Import</button>
+  <button id="bCopy">Copy</button>
+  <button id="bPng">PNG sheet</button>
+  <input id="fileIn" type="file" accept=".json,application/json" style="display:none">
+</header>
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud">drag joints · <b>space</b> play · <b>←/→</b> keys · <b>N</b> new key</div>
+  </div>
+  <aside>
+    <h3>Build</h3>
+    <div class="row"><label>Height</label><input type="range" id="bH" min="0.8" max="1.2" step="0.01" value="1"><output id="oH">1.00</output></div>
+    <div class="row"><label>Shoulders</label><input type="range" id="bW" min="0.7" max="1.4" step="0.01" value="1"><output id="oW">1.00</output></div>
+    <div class="row"><label>Hips</label><input type="range" id="bP" min="0.7" max="1.4" step="0.01" value="1"><output id="oP">1.00</output></div>
+    <div class="row"><label>Limb length</label><input type="range" id="bL" min="0.75" max="1.3" step="0.01" value="1"><output id="oL">1.00</output></div>
+    <div class="row"><label>Head</label><input type="range" id="bHead" min="0.7" max="1.5" step="0.01" value="1"><output id="oHead">1.00</output></div>
+    <div class="row" style="color:var(--mut);font-size:11px">Build shapes the neutral pose and resets</div>
+    <div class="row"><button id="bNeutral" style="flex:1">Reset key to neutral</button></div>
+    <h3>Selected key</h3>
+    <div class="row"><label>Hold (ms)</label><input type="number" id="kMs" min="60" step="20" value="600" style="width:70px"></div>
+    <div class="row"><label><input type="checkbox" id="labels" checked> joint labels</label></div>
+    <div class="row"><label><input type="checkbox" id="ghosts" checked> ghost neighbours</label></div>
+    <h3>Keys <span class="badge" id="keyCount">0</span></h3>
+    <div id="keyList"></div>
+  </aside>
+</main>
+<footer>
+  <div id="tlWrap"><div id="playhead" style="left:0"></div></div>
+  <div id="tlMeta"><span id="tlPos">0 ms</span><span id="tlTot">0 ms total</span></div>
+</footer>
+<script>
+"use strict";
+/* ---- rig model: 16 joints, pelvis at origin, y grows downward ---- */
+const J = ["pelvis","chest","neck","head","shoulderL","elbowL","wristL",
+           "shoulderR","elbowR","wristR","hipL","kneeL","ankleL","hipR","kneeR","ankleR"];
+const BONES = [
+  ["pelvis","chest"],["chest","neck"],["neck","head"],
+  ["chest","shoulderL"],["shoulderL","elbowL"],["elbowL","wristL"],
+  ["chest","shoulderR"],["shoulderR","elbowR"],["elbowR","wristR"],
+  ["pelvis","hipL"],["hipL","kneeL"],["kneeL","ankleL"],
+  ["pelvis","hipR"],["hipR","kneeR"],["kneeR","ankleR"]];
+const KEY_JOINTS = ["head","wristL","wristR","ankleL","ankleR","pelvis"]; // labelled in strip view
+
+function neutral(b){
+  const L=b.limb, H=b.h, W=b.sw, w=b.hw;
+  const shL=[-15*W,-50*H], elL=[shL[0]-4, shL[1]+22*L], wrL=[elL[0]-2, elL[1]+20*L];
+  const shR=[ 15*W,-50*H], elR=[shR[0]+4, shR[1]+22*L], wrR=[elR[0]+2, elR[1]+20*L];
+  const hpL=[-8*w,2], knL=[hpL[0]-1, hpL[1]+26*L], anL=[knL[0], knL[1]+26*L];
+  const hpR=[ 8*w,2], knR=[hpR[0]+1, hpR[1]+26*L], anR=[hpR[0], hpR[1]+26*L];
+  const nk=[0,-54*H];
+  return {pelvis:[0,0], chest:[0,-40*H], neck:nk, head:[0, nk[1]-9-6*b.head],
+    shoulderL:shL, elbowL:elL, wristL:wrL, shoulderR:shR, elbowR:elR, wristR:wrR,
+    hipL:hpL, kneeL:knL, ankleL:anL, hipR:hpR, kneeR:knR, ankleR:anR};
+}
+const clonePose = p => Object.fromEntries(J.map(k=>[k,[p[k][0],p[k][1]]]));
+function keyed(ms,ease,over,build){
+  const pose = neutral(build||{h:1,sw:1,hw:1,limb:1,head:1});
+  for(const k in over) pose[k]=[over[k][0],over[k][1]];
+  return {ms,ease,pose};
+}
+
+/* ---- state ---- */
+let build = {h:1,sw:1,hw:1,limb:1,head:1};
+let move = {name:"New move", keys:[]};
+let sel = 0, time = 0, playing = false, speed = 1, loop = true, pingpong = false;
+let view = "front", dir = 1;
+let hover = null, drag = null;
+
+/* ---- presets: hand-frozen cheat-sheet moves ---- */
+const PRESETS = {
+"Arm wave": ()=>({keys:[
+  keyed(500,"smooth",{}),
+  keyed(300,"smooth",{wristR:[26,-64],elbowR:[22,-46],head:[2,-70]}),
+  keyed(300,"smooth",{wristR:[30,-86],elbowR:[24,-64],head:[3,-71]}),
+  keyed(300,"smooth",{wristR:[16,-100],elbowR:[20,-80],head:[2,-72]}),
+  keyed(400,"smooth",{wristR:[2,-96],elbowR:[10,-78],head:[0,-71]}),
+  keyed(400,"smooth",{})]}),
+"Top rock": ()=>({keys:[
+  keyed(400,"smooth",{}),
+  keyed(250,"smooth",{kneeL:[-14,8],ankleL:[-10,26],wristR:[20,-66],elbowR:[18,-46]}),
+  keyed(250,"smooth",{kneeR:[14,8],ankleR:[10,26],wristL:[-20,-66],elbowL:[-18,-46],chest:[2,-40]}),
+  keyed(250,"smooth",{pelvis:[0,6],chest:[0,-36],kneeL:[-12,14],ankleL:[-12,34],kneeR:[12,14],ankleR:[12,34]}),
+  keyed(300,"smooth",{})]}),
+"Baby freeze": ()=>({keys:[
+  keyed(400,"smooth",{pelvis:[0,10],chest:[0,-32],kneeL:[-14,16],ankleL:[-14,38],kneeR:[14,16],ankleR:[14,38],wristL:[-18,-8],elbowL:[-20,-22],wristR:[18,-8],elbowR:[20,-22]}),
+  keyed(300,"smooth",{pelvis:[0,-16],chest:[4,-40],neck:[6,-52],head:[8,-62],wristL:[-24,18],elbowL:[-20,-8],wristR:[20,18],elbowR:[16,-10],kneeL:[-20,-18],ankleL:[-8,-2],kneeR:[16,-22],ankleR:[26,-6]}),
+  keyed(700,"hold",{pelvis:[0,-18],chest:[6,-42],neck:[8,-54],head:[10,-64],wristL:[-26,20],elbowL:[-22,-6],wristR:[22,20],elbowR:[18,-8],kneeL:[-22,-20],ankleL:[-10,-2],kneeR:[18,-24],ankleR:[28,-8]})]}),
+"Empty": ()=>({keys:[keyed(600,"smooth",{})]})
+};
+
+/* ---- playback sampling ---- */
+const totalMs = () => move.keys.reduce((s,k)=>s+k.ms,0);
+const easeFn = { linear:t=>t, smooth:t=>t*t*(3-2*t), hold:()=>0 };
+function sample(tt){
+  const keys = move.keys; if(!keys.length) return null;
+  let acc=0, i=0;
+  while(i<keys.length-1 && tt > acc+keys[i].ms){ acc+=keys[i].ms; i++; }
+  const k=keys[i], t=Math.min(1,(tt-acc)/k.ms), e=easeFn[k.ease](t);
+  const nx=keys[Math.min(i+1,keys.length-1)], pose={};
+  for(const j of J){ const a=k.pose[j], b=nx.pose[j]; pose[j]=[a[0]+(b[0]-a[0])*e, a[1]+(b[1]-a[1])*e]; }
+  return pose;
+}
+const keyStart = i => move.keys.slice(0,i).reduce((s,k)=>s+k.ms,0);
+
+/* ---- figure drawing ---- */
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+function fitCanvas(){
+  const r=cv.getBoundingClientRect(), d=window.devicePixelRatio||1;
+  cv.width=r.width*d; cv.height=r.height*d; ctx.setTransform(d,0,0,d,0,0);
+}
+function drawFigure(g,pose,cx,cy,scale,o={}){
+  const P=j=>[cx+pose[j][0]*scale*(o.mirror?-1:1), cy+pose[j][1]*scale];
+  g.lineCap="round"; g.lineJoin="round";
+  g.strokeStyle=o.ghost?"rgba(36,86,230,.18)":"#232b3a";
+  g.lineWidth=(o.ghost?3:5)*Math.max(.6,scale/2.2);
+  for(const [a,b] of BONES){ const A=P(a),B=P(b); g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
+  const r=(o.ghost?2.5:3.5)*Math.max(.6,scale/2.2);
+  for(const j of J){
+    const [x,y]=P(j);
+    g.fillStyle=o.ghost?"rgba(36,86,230,.25)":(j===hover?"#e6642a":"#2456e6");
+    g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  const [hx,hy]=P("head"), hr=11*scale*Math.max(.7,build.head)*.9;
+  g.strokeStyle=o.ghost?"rgba(36,86,230,.18)":"#232b3a";
+  g.lineWidth=(o.ghost?2.5:4)*Math.max(.6,scale/2.2);
+  g.beginPath(); g.arc(hx,hy,hr,0,7); g.stroke();
+  if(o.labels && !o.ghost){
+    g.font="10px -apple-system,sans-serif"; g.fillStyle="#68717f"; g.textAlign="left";
+    for(const j of KEY_JOINTS){ const [x,y]=P(j); g.fillText(j,x+7,y+3); }
+  }
+}
+function render(){
+  const w=cv.getBoundingClientRect().width, h=cv.getBoundingClientRect().height;
+  ctx.clearRect(0,0,w,h);
+  const pose=sample(time);
+  if(!pose){ return; }
+  if(view==="strip"){
+    const n=move.keys.length, cw=w/Math.max(n,1);
+    const sc=Math.min(cw/70,h/130)*.92;
+    move.keys.forEach((k,i)=>{
+      drawFigure(ctx,k.pose,cw*i+cw/2,h*0.55,sc,{labels:true,mirror:dir<0});
+      ctx.fillStyle=i===sel?"#e6642a":"#68717f"; ctx.font="600 11px -apple-system,sans-serif";
+      ctx.textAlign="center"; ctx.fillText((i+1)+"",cw*i+cw/2,h*0.55+ (95*sc)+14);
+    });
+    return;
+  }
+  const sc=Math.min(w/150,h/135)*.9;
+  if(document.getElementById("ghosts").checked){
+    const keys=move.keys;
+    if(keys.length>1){
+      drawFigure(ctx,keys[Math.max(0,sel-1)].pose,w/2,h*0.55,sc,{ghost:true,mirror:dir<0});
+      drawFigure(ctx,keys[Math.min(keys.length-1,sel+1)].pose,w/2,h*0.55,sc,{ghost:true,mirror:dir<0});
+    }
+  }
+  drawFigure(ctx,pose,w/2,h*0.55,sc,{labels:document.getElementById("labels").checked,mirror:dir<0});
+}
+/* ---- interaction: joint drag ---- */
+function poseToScreen(pose){
+  const w=cv.getBoundingClientRect().width,h=cv.getBoundingClientRect().height;
+  const sc=Math.min(w/150,h/135)*.9, m=dir<0?-1:1;
+  const out={}; for(const j of J) out[j]=[w/2+pose[j][0]*sc*m, h*0.55+pose[j][1]*sc];
+  return out;
+}
+cv.addEventListener("pointerdown",e=>{
+  if(view==="strip"){ return; }
+  const pose=sample(time); if(!pose) return;
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const S=poseToScreen(pose); let best=null,bd=18*18;
+  for(const j of J){ const dx=S[j][0]-mx,dy=S[j][1]-my,d=dx*dx+dy*dy; if(d<bd){bd=d;best=j;} }
+  if(best){ drag=best; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener("pointermove",e=>{
+  const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  if(drag){
+    const pose=sample(time), S=poseToScreen(pose);
+    const sc=Math.min(r.width/150,r.height/135)*.9, m=dir<0?-1:1;
+    const nx=(mx-r.width/2)/(sc*m), ny=(my-r.height*0.55)/sc;
+    move.keys[sel].pose[drag]=[Math.round(nx*10)/10,Math.round(ny*10)/10];
+    render(); refreshList(); return;
+  }
+  const pose=sample(time); hover=null;
+  if(pose && view!=="strip"){
+    const S=poseToScreen(pose);
+    for(const j of J){ const dx=S[j][0]-mx,dy=S[j][1]-my; if(dx*dx+dy*dy<18*18){hover=j;break;} }
+  }
+  cv.style.cursor=hover?"grab":"default"; render();
+});
+cv.addEventListener("pointerup",()=>{ if(drag){ drag=null; refreshList(); } });
+cv.addEventListener("dblclick",e=>{ if(view==="strip"){ /* select strip key */
+  const r=cv.getBoundingClientRect(), cw=r.width/Math.max(move.keys.length,1);
+  const i=Math.floor((e.clientX-r.left)/cw); if(i>=0&&i<move.keys.length){ sel=i; refreshList(); render(); }
+}});
+
+/* ---- timeline ---- */
+const tlWrap=document.getElementById("tlWrap"), ph=document.getElementById("playhead");
+function renderTimeline(){
+  tlWrap.querySelectorAll(".diamond").forEach(d=>d.remove());
+  const tot=Math.max(totalMs(),1);
+  move.keys.forEach((k,i)=>{
+    const d=document.createElement("div");
+    d.className="diamond"+(i===sel?" sel":"");
+    d.style.left=(keyStart(i)/tot*100)+"%";
+    const t=document.createElement("span"); t.className="t"; t.textContent=i+1;
+    d.appendChild(t); d.title=`key ${i+1} · ${k.ms}ms · ${k.ease}`;
+    d.addEventListener("pointerdown",ev=>{ ev.stopPropagation(); sel=i; time=keyStart(i); refreshList(); render(); });
+    tlWrap.appendChild(d);
+  });
+  ph.style.left=(time/tot*100)+"%";
+  document.getElementById("tlPos").textContent=Math.round(time)+" ms";
+  document.getElementById("tlTot").textContent=Math.round(tot)+" ms total";
+}
+tlWrap.addEventListener("pointerdown",e=>{
+  const r=tlWrap.getBoundingClientRect();
+  const seek=ev=>{ time=Math.max(0,Math.min(totalMs(),(ev.clientX-r.left)/r.width*totalMs()));
+    let acc=0; for(let i=0;i<move.keys.length;i++){ if(time>=acc+move.keys[i].ms) sel=i+1; else {sel=i;break;} }
+    sel=Math.min(sel,move.keys.length-1); ph.style.left=(time/Math.max(totalMs(),1)*100)+"%";
+    document.getElementById("tlPos").textContent=Math.round(time)+" ms"; render(); };
+  seek(e);
+  const mv=ev=>seek(ev), up=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);};
+  window.addEventListener("pointermove",mv); window.addEventListener("pointerup",up);
+});
+
+/* ---- playback ---- */
+let last=0;
+function tick(ts){
+  if(playing){
+    const dt=(ts-last)*speed; last=ts;
+    time+=dt;
+    const tot=totalMs();
+    if(pingpong && dir<0 && time>=tot){ dir=1; time=tot; }
+    if(time>=tot){ if(loop){ time=pingpong?tot:0; if(pingpong) dir=-dir; } else { time=tot; playing=false; setPlayBtn(); } }
+    renderTimeline(); render();
+  } else last=ts;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+function setPlayBtn(){ document.getElementById("bPlay").textContent=playing?"❚❚":"▶"; }
+document.getElementById("bPlay").onclick=()=>{ playing=!playing; setPlayBtn(); };
+document.getElementById("bStart").onclick=()=>{ time=0; sel=0; renderTimeline(); render(); };
+document.getElementById("bEnd").onclick=()=>{ time=totalMs(); sel=move.keys.length-1; renderTimeline(); render(); };
+function gotoKey(d){
+  if(!move.keys.length) return;
+  sel=Math.max(0,Math.min(move.keys.length-1,sel+d));
+  time=keyStart(sel); renderTimeline(); render(); refreshList();
+}
+document.getElementById("bPrev").onclick=()=>gotoKey(-1);
+document.getElementById("bNext").onclick=()=>gotoKey(1);
+document.getElementById("bLoop").onclick=e=>{ loop=!loop; e.target.classList.toggle("on",loop); };
+document.getElementById("bPing").onclick=e=>{ pingpong=!pingpong; dir=1; e.target.classList.toggle("on",pingpong); };
+document.getElementById("speed").oninput=e=>{ speed=+e.target.value; document.getElementById("speedBadge").textContent=speed.toFixed(1)+"×"; };
+
+/* ---- keyboard ---- */
+window.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+  if(e.code==="Space"){ e.preventDefault(); document.getElementById("bPlay").click(); }
+  else if(e.key==="ArrowLeft") gotoKey(-1);
+  else if(e.key==="ArrowRight") gotoKey(1);
+  else if(e.key==="n"||e.key==="N") addKey();
+  else if(e.key==="Delete"||e.key==="Backspace") delKey();
+});
+
+/* ---- keys list ---- */
+function refreshList(){
+  const el=document.getElementById("keyList"); el.innerHTML="";
+  move.keys.forEach((k,i)=>{
+    const r=document.createElement("div"); r.className="krow"+(i===sel?" sel":"");
+    r.innerHTML=`<span class="n">${i+1}</span><span class="ms">${k.ms}ms ${k.ease==="hold"?"·hold":""}</span><span class="sp"></span>`;
+    const up=document.createElement("button"); up.textContent="↑"; up.title="Move earlier";
+    up.onclick=ev=>{ ev.stopPropagation(); if(i>0){ [move.keys[i-1],move.keys[i]]=[move.keys[i],move.keys[i-1]]; sel=i-1; refreshAll(); } };
+    const dn=document.createElement("button"); dn.textContent="↓"; dn.title="Move later";
+    dn.onclick=ev=>{ ev.stopPropagation(); if(i<move.keys.length-1){ [move.keys[i+1],move.keys[i]]=[move.keys[i],move.keys[i+1]]; sel=i+1; refreshAll(); } };
+    r.appendChild(up); r.appendChild(dn);
+    r.onclick=()=>{ sel=i; time=keyStart(i); refreshList(); renderTimeline(); render(); };
+    el.appendChild(r);
+  });
+  document.getElementById("keyCount").textContent=move.keys.length;
+  const k=move.keys[sel];
+  if(k) document.getElementById("kMs").value=k.ms;
+}
+function addKey(){
+  if(!move.keys.length) return;
+  const copy=keyed(move.keys[sel].ms, move.keys[sel].ease, {});
+  copy.pose=clonePose(move.keys[sel].pose);
+  move.keys.splice(sel+1,0,copy); sel++; refreshAll();
+}
+function delKey(){
+  if(move.keys.length<=1) return;
+  move.keys.splice(sel,1); sel=Math.max(0,sel-1); time=Math.min(time,keyStart(sel)); refreshAll();
+}
+function refreshAll(){ refreshList(); renderTimeline(); render(); }
+document.getElementById("bKey").onclick=addKey;
+document.getElementById("bDup").onclick=addKey;
+document.getElementById("bDel").onclick=delKey;
+document.getElementById("kMs").onchange=e=>{
+  if(move.keys[sel]){ move.keys[sel].ms=Math.max(60,+e.target.value||600); refreshAll(); }
+};
+document.getElementById("ease").onchange=e=>{
+  if(move.keys[sel]){ move.keys[sel].ease=e.target.value; refreshAll(); }
+};
+document.getElementById("bNeutral").onclick=()=>{
+  if(!move.keys[sel]) return;
+  move.keys[sel].pose=neutral(build); refreshAll();
+};
+
+/* ---- build sliders ---- */
+const B=[[ "bH","oH","h"],["bW","oW","sw"],["bP","oP","hw"],["bL","oL","limb"],["bHead","oHead","head"]];
+for(const [b,o,key] of B){
+  document.getElementById(b).oninput=e=>{ build[key]=+e.target.value; document.getElementById(o).textContent=(+e.target.value).toFixed(2); render(); };
+}
+/* ---- presets ---- */
+const presetSel = document.getElementById("preset");
+for(const name of Object.keys(PRESETS)){
+  const o=document.createElement("option"); o.value=o.textContent=name; presetSel.appendChild(o);
+}
+presetSel.onchange = e => {
+  const p = PRESETS[e.target.value]; if(!p) return;
+  move = {name:e.target.value, keys:p().keys};
+  document.getElementById("moveName").value = move.name;
+  time=0; sel=0; playing=false; setPlayBtn(); refreshAll();
+};
+
+/* ---- view + name ---- */
+document.getElementById("vFront").onclick=e=>{
+  view="front"; e.target.classList.add("on");
+  document.getElementById("vStrip").classList.remove("on"); render();
+};
+document.getElementById("vStrip").onclick=e=>{
+  view = view==="strip" ? "front" : "strip";
+  e.target.classList.toggle("on", view==="strip");
+  document.getElementById("vFront").classList.toggle("on", view==="front");
+  render();
+};
+document.getElementById("vMirror").onclick=e=>{
+  dir = -dir; e.target.classList.toggle("on", dir<0); render();
+};
+document.getElementById("moveName").oninput = e => { move.name = e.target.value; };
+
+/* ---- export / import ---- */
+document.getElementById("bJson").onclick = () => {
+  const blob = new Blob([JSON.stringify({v:1,move},null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=(move.name.replace(/[^\w-]+/g,"-")||"move")+".dance.json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById("bCopy").onclick = async e => {
+  const btn=e.target, t=btn.textContent;
+  try{
+    await navigator.clipboard.writeText(JSON.stringify({v:1,move}));
+    btn.textContent="copied";
+  }catch(_){ btn.textContent="blocked"; }
+  setTimeout(()=>{btn.textContent=t;},900);
+};
+document.getElementById("bImport").onclick = () => document.getElementById("fileIn").click();
+document.getElementById("fileIn").onchange = e => {
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(!data.move||!Array.isArray(data.move.keys)) throw 0;
+      move=data.move; sel=0; time=0; playing=false; setPlayBtn();
+      document.getElementById("moveName").value=move.name;
+      refreshAll();
+    }catch(_){ alert("Not a dance file"); }
+    e.target.value="";
+  };
+  r.readAsText(f);
+};
+
+/* ---- PNG cheat sheet ---- */
+document.getElementById("bPng").onclick = () => {
+  const keys=move.keys; if(!keys.length) return alert("Add keys first");
+  const cols=Math.min(keys.length,8), rows=Math.ceil(keys.length/cols);
+  const cw=170, ch=215, head=46;
+  const c=document.createElement("canvas");
+  c.width=cols*cw; c.height=rows*ch+head;
+  const g=c.getContext("2d");
+  g.fillStyle="#f4f5f7"; g.fillRect(0,0,c.width,c.height);
+  g.fillStyle="#1c2330"; g.font="600 16px -apple-system,sans-serif"; g.textAlign="left";
+  g.fillText(move.name+"  ·  "+(totalMs()/1000).toFixed(1)+"s  ·  "+keys.length+" keys",14,29);
+  let cum=0;
+  keys.forEach((k,i)=>{
+    const col=i%cols, row=Math.floor(i/cols);
+    const x=col*cw+cw/2, y=head+row*ch+ch*0.55;
+    drawFigure(g,k.pose,x,y,Math.min(cw/150,(ch-20)/135)*.85,{labels:i===sel});
+    g.fillStyle=i===sel?"#e6642a":"#68717f"; g.font="600 11px -apple-system,sans-serif";
+    g.fillText((i+1)+"  t="+cum.toFixed(1)+"s  +"+(k.ms/1000).toFixed(1)+"s",col*cw+10,head+row*ch+ch-10);
+    cum+=k.ms;
+  });
+  c.toBlob(b=>{
+    const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+    a.download=(move.name.replace(/[^\w-]+/g,"-")||"move")+".png";
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+};
+
+/* ---- boot ---- */
+move={name:"Top rock",keys:PRESETS["Top rock"]().keys};
+document.getElementById("moveName").value=move.name;
+presetSel.value="Top rock";
+fitCanvas(); window.addEventListener("resize",fitCanvas);
+refreshAll();
+
+/*PART5*/
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merry Christmas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, #0b1d3a 0%, #16305c 45%, #2b4a80 100%);
+    font-family: Georgia, "Times New Roman", serif;
+    overflow: hidden;
+    color: #fff;
+    position: relative;
+  }
+
+  /* Snowflakes: layered drifting dots */
+  .snow, .snow2 {
+    position: absolute;
+    inset: -10% 0 0 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(3px 3px at 20px 30px, #fff 60%, transparent 61%),
+      radial-gradient(2px 2px at 90px 80px, #fff 60%, transparent 61%),
+      radial-gradient(4px 4px at 160px 40px, #fff 60%, transparent 61%),
+      radial-gradient(2px 2px at 220px 120px, #fff 60%, transparent 61%),
+      radial-gradient(3px 3px at 300px 70px, #fff 60%, transparent 61%);
+    background-size: 340px 180px;
+    animation: fall 12s linear infinite;
+    opacity: 0.9;
+  }
+  .snow2 {
+    background-size: 260px 220px;
+    animation-duration: 18s;
+    opacity: 0.5;
+  }
+  @keyframes fall {
+    from { background-position: 0 -200px, 0 0; }
+    to   { background-position: 60px 100vh; }
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 8vw, 5.5rem);
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 24px rgba(255, 220, 130, 0.45);
+    color: #ffe9a8;
+    z-index: 1;
+  }
+
+  p.subtitle {
+    margin-top: 0.8rem;
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    color: #cfe0ff;
+    font-style: italic;
+    z-index: 1;
+  }
+
+  /* CSS Christmas tree */
+  .tree {
+    margin-top: 3rem;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tier {
+    width: 0; height: 0;
+    border-left: solid transparent;
+    border-right: solid transparent;
+    border-bottom: solid #1e7a3c;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.35));
+  }
+  .t1 { border-left-width: 55px; border-right-width: 55px; border-bottom-width: 70px; border-bottom-color: #2e9e52; }
+  .t2 { border-left-width: 80px; border-right-width: 80px; border-bottom-width: 85px; margin-top: -35px; }
+  .t3 { border-left-width: 110px; border-right-width: 110px; border-bottom-width: 100px; margin-top: -40px; }
+  .trunk {
+    width: 34px; height: 40px;
+    background: #6b3f1d;
+    border-radius: 0 0 4px 4px;
+    margin-top: -4px;
+  }
+
+  /* Twinkling star on top */
+  .star {
+    width: 26px; height: 26px;
+    background: #ffd54a;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    animation: twinkle 1.6s ease-in-out infinite alternate;
+    margin-bottom: -14px;
+  }
+  @keyframes twinkle {
+    from { transform: scale(1);   filter: drop-shadow(0 0 4px #ffd54a); }
+    to   { transform: scale(1.25); filter: drop-shadow(0 0 14px #ffec9e); }
+  }
+</style>
+</head>
+<body>
+  <div class="snow"></div>
+  <div class="snow2"></div>
+
+  <h1>Merry Christmas</h1>
+  <p class="subtitle">Warm wishes and happy holidays from our home to yours</p>
+
+  <div class="tree">
+    <div class="star"></div>
+    <div class="tier t1"></div>
+    <div class="tier t2"></div>
+    <div class="tier t3"></div>
+    <div class="trunk"></div>
+  </div>
+</body>
+</html>

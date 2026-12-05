@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aurora Grove — three.js</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #04070f; }
+  canvas { display: block; }
+  body { font-family: "Inter", "SF Pro Text", -apple-system, sans-serif; }
+
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(2,4,10,.55) 100%);
+  }
+  .hud { position: fixed; z-index: 10; color: #dfe9f5; }
+  #title { top: 28px; left: 32px; }
+  #title h1 { font-size: 15px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; opacity: .92; }
+  #title p { margin-top: 6px; font-size: 12px; letter-spacing: .06em; opacity: .55; }
+  #hint {
+    bottom: 26px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; letter-spacing: .08em; opacity: .5; white-space: nowrap;
+  }
+  #ai {
+    top: 28px; right: 32px; max-width: 240px; text-align: right;
+    font-size: 12px; line-height: 1.5; letter-spacing: .04em; opacity: .75;
+  }
+  #ai .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #5f7c9a; margin-right: 7px; vertical-align: 1px; transition: background .4s; }
+  #ai .dot.ok { background: #62d99a; }
+  #ai .dot.err { background: #e5636f; }
+  @media (max-width: 640px) { #ai { display: none; } }
+</style>
+</head>
+<body>
+<div class="vignette"></div>
+<div class="hud" id="title">
+  <h1>Aurora Grove</h1>
+  <p>three.js · snowfall · bloom · live model narration</p>
+</div>
+<div class="hud" id="hint">drag to orbit &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; the model watches this scene</div>
+<div class="hud" id="ai"><span class="dot" id="dot"></span><span id="aiText">waking the local model…</span></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---- renderer / scene / camera ----
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.45;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a1424);
+scene.fog = new THREE.FogExp2(0x0a1424, 0.011);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(0, 5.2, 26);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 5, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 8;
+controls.maxDistance = 60;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.35;
+
+// ---- lights ----
+scene.add(new THREE.AmbientLight(0x3a4f6e, 1.15));
+const moon = new THREE.DirectionalLight(0x9fc4ff, 1.4);
+moon.position.set(-30, 42, -18);
+scene.add(moon);
+const rim = new THREE.DirectionalLight(0x3d5a80, 0.5);
+rim.position.set(24, 18, 30);
+scene.add(rim);
+
+// ---- ground: soft snow drifts ----
+{
+  const g = new THREE.PlaneGeometry(300, 300, 128, 128);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    const d = Math.hypot(x, y);
+    const h = Math.sin(x * 0.14) * Math.cos(y * 0.11) * 1.1
+            + Math.sin(x * 0.31 + 2.1) * 0.35;
+    pos.setZ(i, d < 9 ? h * 0.15 : h);
+  }
+  g.computeVertexNormals();
+  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+    color: 0x33455f, roughness: 0.92, metalness: 0.0
+  }));
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+}
+
+// ---- stars ----
+{
+  const n = 1600, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 160 + Math.random() * 60;
+    const t = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    p[i*3]   = r * Math.sin(ph) * Math.cos(t);
+    p[i*3+1] = Math.abs(r * Math.cos(ph)) * 0.9 + 8;
+    p[i*3+2] = r * Math.sin(ph) * Math.sin(t);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({
+    color: 0xcfe0ff, size: 0.55, sizeAttenuation: true,
+    transparent: true, opacity: 0.85, fog: false
+  })));
+}
+
+// ---- aurora: additive shader curtains ----
+const auroraUniforms = { uTime: { value: 0 } };
+function auroraMaterial(phase, hue) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { ...auroraUniforms, uPhase: { value: phase }, uHue: { value: hue } },
+    vertexShader: `
+      uniform float uTime, uPhase;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.z += sin(p.x * 0.06 + uTime * 0.4 + uPhase) * 6.0
+             + sin(p.x * 0.15 - uTime * 0.23) * 2.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime, uPhase, uHue;
+      varying vec2 vUv;
+      void main() {
+        float edge = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+        float bands = sin(vUv.x * 40.0 + uTime * 1.2 + uPhase)
+                    * sin(vUv.x * 13.0 - uTime * 0.7);
+        bands = 0.55 + 0.45 * bands;
+        float shimmer = 0.75 + 0.25 * sin(uTime * 2.0 + vUv.x * 60.0);
+        // Researched aurora emission palette: O 557.7nm green dominant,
+        // O 630nm red upper rim, N2 pink/magenta lower rim, N2+ violet accent.
+        vec3 green = vec3(0.15, 0.95, 0.45);
+        vec3 red   = vec3(0.95, 0.22, 0.30);
+        vec3 pink  = vec3(0.95, 0.35, 0.62);
+        vec3 violet = vec3(0.45, 0.32, 0.95);
+        vec3 col = mix(pink, green, smoothstep(0.0, 0.45, vUv.y));
+        col = mix(col, red, smoothstep(0.55, 0.95, vUv.y) * (0.3 + uHue * 0.55));
+        col = mix(col, violet, uHue * 0.22);
+        gl_FragColor = vec4(col * edge * bands * shimmer * 0.9, edge * bands * 0.6);
+      }`
+  });
+}
+for (let i = 0; i < 5; i++) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(220, 55, 96, 1), auroraMaterial(i * 1.7, i / 4));
+  m.position.set(-40 + i * 22, 42 + i * 6, -70 - i * 12);
+  m.rotation.y = -0.25 + i * 0.12;
+  scene.add(m);
+}
+
+// ---- grove: dark conifers ----
+const treeMat = new THREE.MeshStandardMaterial({ color: 0x16283f, roughness: 1 });
+function conifer(x, z, s) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 1.2 * s, 6), treeMat);
+  trunk.position.y = 0.6 * s;
+  g.add(trunk);
+  let y = 1.0 * s, r = 1.5 * s;
+  for (let i = 0; i < 4; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 2.2 * s, 8), treeMat);
+    cone.position.y = y + 1.1 * s;
+    g.add(cone);
+    y += 1.25 * s; r *= 0.72;
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = Math.random() * Math.PI;
+  scene.add(g);
+}
+const rand = (a, b) => a + Math.random() * (b - a);
+for (let i = 0; i < 26; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const d = rand(14, 70);
+  conifer(Math.cos(a) * d, Math.sin(a) * d - 10, rand(0.9, 2.2));
+}
+
+// ---- hero tree with warm baubles (the bloom source) ----
+{
+  const hero = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 3, 8), treeMat);
+  trunk.position.y = 1.5;
+  hero.add(trunk);
+  let y = 2.4, r = 3.4;
+  for (let i = 0; i < 5; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 3.2, 10), treeMat);
+    cone.position.y = y + 1.6;
+    hero.add(cone);
+    y += 1.9; r *= 0.74;
+  }
+  const warm = [0xffb35c, 0xff8f4d, 0xffd27a];
+  for (let i = 0; i < 26; i++) {
+    const t = Math.random(), ang = Math.random() * Math.PI * 2;
+    const ty = 2.8 + t * 9.5;
+    const tr = (3.2 - t * 2.3) * (0.55 + Math.random() * 0.4);
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 10, 10),
+      new THREE.MeshBasicMaterial({ color: warm[i % 3] })
+    );
+    b.position.set(Math.cos(ang) * tr, ty, Math.sin(ang) * tr);
+    hero.add(b);
+  }
+  const glow = new THREE.PointLight(0xffa85c, 30, 26, 2);
+  glow.position.set(0, 7, 0);
+  hero.add(glow);
+  hero.userData.glow = glow;
+  scene.add(hero);
+  window.__hero = hero;
+}
+
+// ---- snow ----
+const snow = (() => {
+  const n = 2600, p = new Float32Array(n * 3), speed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    p[i*3] = rand(-70, 70);
+    p[i*3+1] = rand(0, 55);
+    p[i*3+2] = rand(-70, 70);
+    speed[i] = rand(1.2, 3.4);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const pts = new THREE.Points(sg, new THREE.PointsMaterial({
+    color: 0xeaf2ff, size: 0.26, transparent: true, opacity: 0.95, depthWrite: false
+  }));
+  pts.userData.speed = speed;
+  scene.add(pts);
+  return pts;
+})();
+
+// ---- bloom composer ----
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.05, 0.55, 0.42);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+// ---- animation loop ----
+const clock = new THREE.Clock();
+const snowPos = snow.geometry.attributes.position;
+const snowSpeed = snow.userData.speed;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  auroraUniforms.uTime.value = t;
+  for (let i = 0; i < snowPos.count; i++) {
+    let y = snowPos.getY(i) - snowSpeed[i] * dt;
+    if (y < 0) { y = 55; snowPos.setX(i, rand(-70, 70)); snowPos.setZ(i, rand(-70, 70)); }
+    snowPos.setY(i, y);
+    snowPos.setX(i, snowPos.getX(i) + Math.sin(t * 0.8 + i) * 0.004);
+  }
+  snowPos.needsUpdate = true;
+  const hero = window.__hero;
+  if (hero) hero.userData.glow.intensity = 26 + Math.sin(t * 2.3) * 6;
+  controls.update();
+  composer.render();
+});
+
+// ---- local model narration ----
+const dot = document.getElementById('dot');
+const aiText = document.getElementById('aiText');
+const API = 'http://127.0.0.1:8080/v1/chat/completions';
+async function narrate() {
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content:
+          'In one short sentence (max 18 words), describe a snowy night forest scene ' +
+          'with green and violet auroras overhead, falling snow, and a single tree ' +
+          'glowing with warm lanterns. Be poetic, no preamble.' }],
+        max_tokens: 60, temperature: 0.9, stream: false
+      })
+    });
+    const j = await res.json();
+    const txt = j.choices?.[0]?.message?.content?.trim();
+    if (!txt) throw new Error('empty');
+    aiText.textContent = '“' + txt + '”';
+    dot.className = 'dot ok';
+  } catch {
+    aiText.textContent = 'model offline — scene runs without narration';
+    dot.className = 'dot err';
+  }
+}
+narrate();
+setInterval(narrate, 30000);
+</script>
+</body>
+</html>
