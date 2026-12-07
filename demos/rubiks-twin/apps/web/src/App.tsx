@@ -653,7 +653,7 @@ export default function App() {
   }, [replayAt, history, n]);
 
   const busy = queued.length > 0;
-  const solvable = n <= 6;
+  const solvable = n <= 7;
   const blindfolded = blind && startedAt !== null;
   const drillTimes = drill ? loadDrillTimes(drill.name) : [];
   const bestDrill = drillTimes.some((t) => t >= 0) ? Math.min(...drillTimes.filter((t) => t >= 0)) : null;
@@ -684,7 +684,7 @@ export default function App() {
         <aside>
           <div className="row">
             <button onClick={scramble}>Scramble</button>
-            <button onClick={solveNow} disabled={!solvable || solving} title={solvable ? "" : "7x7 centers are not solved by the reduction yet"}>
+            <button onClick={solveNow} disabled={!solvable || solving} title={solvable ? "" : "solving is not available for this size"}>
               Solve
             </button>
             <button onClick={hintNow} disabled={!solvable || solving}>Hint</button>

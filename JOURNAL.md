@@ -414,3 +414,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 7x7 end to end stays open: the remaining case is an odd residual on orbit 1, which needs a word built around a slice that is odd there (layer 3 is) while staying center- and shadow-neutral. A center re-solve after the slice is where the parity gets randomized.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- 7x7 solves end to end
+
+- Orbit-1 parity is now provably fixable: a layer-3 turn is odd on wing orbit 1 only, and a center re-solve restores centers and the 3x3 shadow with net wing parity (0,1). Proven in `wings.test.ts` and applied in `solveBig` whenever `planWingFix` reports orbit 1 odd; classic orbit-0 word unchanged.
+- Conjugation cannot move the oddness between orbits: every whole-cube rotation preserves each wing slot's orbit (outer wing stays outer). This is now a test, which retired the orbit-parameterized word idea.
+- 7x7 seed 1 solves end to end: 102 s, 5099 moves (`big.test.ts` now includes it). The web Solve/Hint gate moved from n <= 6 to n <= 7.
+- 6x6's ~23k moves versus 7x7's ~5k shows move count depends on how many 3-cycles the residual needs, not on n alone; shortening the conjugated library words is the next lever.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

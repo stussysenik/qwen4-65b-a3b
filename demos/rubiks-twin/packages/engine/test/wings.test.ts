@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createCube, Cube, mulberry32 } from "../src";
+import { createCube, Cube, mulberry32, solveCenters } from "../src";
 import { MOVE_ROTATIONS, FACE_NORMALS } from "../src/core";
 import { faceletAt, faceletWorld, faceOfFacelet, type Move } from "../src/nxn";
 import { edgeLibrary, shadowOf } from "../src/big";
@@ -137,12 +137,27 @@ describe("OLL parity word", () => {
 
   // No conjugation can move the oddness to orbit 1: every whole-cube rotation
   // preserves each wing slot's orbit (outer wing stays outer), so the classic
-  // word's orbit-0 toggle is invariant. Orbit 1 needs a word built around a
-  // slice that is odd there -- an open problem, not a conjugate.
+  // word's orbit-0 toggle is invariant.
   it("is orbit-invariant under every whole-cube rotation", () => {
     for (let face = 0; face < 6; face++) {
       const map = rotationSlots(face);
       for (let k = 0; k < solver.M; k++) expect(solver.orbitOf[map[k]]).toBe(solver.orbitOf[k]);
     }
+  }, 600000);
+
+  // The orbit-1 toggle: a layer-3 turn is odd on orbit 1 only, and the center
+  // re-solve restores centers and the shadow without changing that net parity.
+  it("toggles orbit 1 via layer 3 plus a center solve", () => {
+    const layer3: Move[] = [
+      { face: 1, depth: 2, turn: 2 },
+      { face: 1, depth: 3, turn: 0 },
+    ];
+    const seq = [...layer3, ...solveCenters(cube, cube.applyAll(solved, layer3), false)];
+    const s2 = cube.applyAll(solved, seq);
+    expect(Array.from(shadowOf(s2, n))).toEqual(Array.from(shadowOf(solved, n)));
+    for (let f = 0; f < 6; f++) expect(s2[f * n * n + ((n * n - 1) >> 1)]).toBe(f);
+    let p = identity();
+    for (const m of seq) p = compose(p, moveAction(cube, m, solver.model).slot);
+    expect(solver.orbits.map((o) => parityOf(o, p))).toEqual([0, 1]);
   }, 600000);
 });

@@ -964,12 +964,19 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
     if (n >= 5) {
       wingSolver ??= buildWingSolver(cube, edgeLibrary(cube));
       let plan = planWingFix(wingSolver, cube, s, log);
-      if (plan.moves === null && n === 7 && plan.odd.includes(0)) {
-        // Odd wing residual on orbit 0. The classic parity word is odd on that
-        // orbit while leaving centers and the shadow solved, so the exact fix
-        // can then finish without a re-reduction. Orbit 1 has no such word yet
-        // (rotations preserve the orbits), so it falls through to the slice path.
-        push(ollParityWord());
+      if (plan.moves === null && n === 7 && plan.odd.length > 0) {
+        // Odd wing residual. Orbit 0: the classic parity word is odd there and
+        // leaves centers and the shadow solved. Orbit 1: no conjugation can
+        // move that word (rotations preserve the orbits), but a layer-3 turn
+        // is odd on orbit 1 only, and a center re-solve restores centers and
+        // the shadow with net wing parity (0,1) -- proven in wings.test.ts.
+        for (const o of plan.odd) {
+          if (o === 0) push(ollParityWord());
+          else {
+            push(sliceTurn(1, 3, 0));
+            push(solveCenters(cube, s, false, log));
+          }
+        }
         plan = planWingFix(wingSolver, cube, s, log);
       }
       const fix = plan.moves;

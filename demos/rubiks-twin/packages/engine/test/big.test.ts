@@ -80,9 +80,9 @@ describe("reduction", () => {
     }
   }, 600000);
 
-  // 5x5 and 6x6 go through the wing-correction path (wingfix.ts). They are
+  // 5x5, 6x6 and 7x7 go through the wing-correction path (wingfix.ts). They are
   // slow by nature, so one seed each guards the whole pipeline.
-  for (const [n, len] of [[5, 30], [6, 40]] as const) {
+  for (const [n, len] of [[5, 30], [6, 40], [7, 50]] as const) {
     it(`solves ${n}x${n} end to end`, () => {
       const cube = new Cube(n);
       const solved = createCube(n);

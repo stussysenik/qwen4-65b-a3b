@@ -13,22 +13,25 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `1bbf296` + this entry):**
+**State as of 2026-12-07 (tip `a41504d` + this entry):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
 - Edge pairing: the exact wing pair-sort (`planPairSort`, per-orbit A24
   realization) pairs every edge on 4x4..7x7 in 4-5 s each; the beam path stays
   as the 4x4/5x5 fast path (`pairing.test.ts`).
-- Reduction: 4x4, 5x5 and 6x6 solve end to end (`solveBig` = centers +
+- Reduction: 4x4 through 7x7 solve end to end (`solveBig` = centers +
   pairing + parity repair + 3x3 shadow). n>=5 runs `wingfix.ts`: the wing
   permutation is read from colors in an even gauge and realized as 3-cycles
   from a per-orbit conjugator table; leftover within-dedge swaps are realized
   per orbit, and the shadow's corner/edge parity is fixed by an exact
-  two-dedge block swap (`permMoves`, even per orbit). 4x4 seeds 1-4
-  ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 ~80 s (~23k moves).
+  two-dedge block swap (`permMoves`, even per orbit). 7x7 needs two parity
+  toggles: the classic word (odd on wing orbit 0) and a layer-3 turn plus a
+  center re-solve (odd on orbit 1, shadow-neutral). 4x4 seeds 1-4
+  ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 ~80 s (~23k moves); 7x7 seed 1
+  ~102 s (5099 moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
-  enabled for 2..6, disabled with a reason for 7 (wing parity, see Resume). Big-cube
+  enabled for all of them. Big-cube
   solving runs in a Web Worker (`solver.worker.ts`) so the UI stays live;
   solutions over 300 moves are applied instantly instead of animated, and
   the move list renders at most 120 chips per group.
@@ -49,19 +52,12 @@ killed after. Commit after every verified step.
   never mix into the session list.
 
 **Resume here:**
-1. 7x7 solve: centers, exact pairing and the shadow all succeed, but the
-   final wing repair can be odd on orbit 1. Known: the classic parity word is
-   odd on orbit 0 only, and no conjugation moves that oddness (whole-cube
-   rotations preserve wing orbits, proven in `wings.test.ts`); face turns are
-   even per orbit, layer-3 turns are odd on orbit 1 only but disturb centers,
-   and the re-reduction's center slices randomize parity back. Needed: a word
-   odd on orbit 1 that is center- and shadow-neutral. Until then the web Solve
-   gate stays at n <= 6.
-2. Move count is the other weak spot: each 3-cycle is a conjugated library
-   word, so 6x6 solutions run ~23k moves. Fewer/shorter generators or a
-   smarter 3-cycle decomposition is the lead.
-3. README refresh; owner yes before any push/deploy.
-4. Feature queue: a full F2L/2-look trainer is the natural next trainer step.
+1. Move count is the main weak spot: each 3-cycle is a conjugated library
+   word, so 6x6 solutions run ~23k moves and 7x7 ~5k. Fewer/shorter
+   generators or a smarter 3-cycle decomposition is the lead.
+2. README refresh; owner yes before any push/deploy.
+3. Feature queue: a full F2L trainer is the natural next trainer step (30 of
+   the standard cases are gated in so far).
 
 ## Tasks
 
@@ -101,4 +97,4 @@ killed after. Commit after every verified step.
 - [ ] 2026-12-07 shorten big-cube solutions (~23k moves on 6x6)
 - [x] 2026-12-07 exact wing pair-sort, per-orbit bases: pairs 4x4..7x7 — this commit
 - [x] 2026-12-07 exact two-dedge block swap for shadow parity (replaces the beam) — this commit
-- [ ] 2026-12-07 7x7 wing parity (needs an odd, center- and shadow-neutral word)
+- [x] 2026-12-07 7x7 wing parity: orbit-0 classic word + orbit-1 layer-3 toggle, web Solve gate at n <= 7

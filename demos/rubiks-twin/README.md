@@ -31,7 +31,7 @@ Single test file: `cd packages/engine && pnpm exec vitest run test/<file>.test.t
 ## Features
 
 - Playable 2x2 through 7x7 with wide moves, a move pad and a 2D net.
-- Solvers: 2x2 (IDA* over corner PDBs), 3x3 (layer by layer), 4x4-6x6
+- Solvers: 2x2 (IDA* over corner PDBs), 3x3 (layer by layer), 4x4-7x7
   (reduction: centers, exact edge pairing, parity repair, 3x3 shadow).
 - Timer with WCA inspection (+2 / DNF), per-size sessions, ao5/ao12/ao50/ao100,
   named sessions, export/import, replay scrubber, times chart.
