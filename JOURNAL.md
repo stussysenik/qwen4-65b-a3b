@@ -161,3 +161,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verification: engine suite 34 passed; web build green.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — 5x5 parity derivation attempts (parked, blocked)
+
+- Built a numerical parity-alg verifier: real x/y/z rotations as state remaps (`faceletWorld` + `faceletAt`), a token parser for `Rw`, `3Rw`, `U2`, `x'`, and an evaluator scoring center consistency, wing orientation against the center-derived target, and shadow legality via `shadowParity`.
+- Tested 22 variants of 5 remembered OLL-parity algorithms (as-is, inverted, mirrored, `Rw`->`3Rw`, x removed). None passed. Closest: 9 center facelets and 12 wings wrong with a legal shadow.
+- Hill-climbed sequence mutations from a solved cube against that score: found a score-0 sequence, but it is 3x3-solvable (it flips no dedge), so it is not a parity fixer. A score of 0 from a solved cube only proves the residue is solvable.
+- Re-ran the hill climb against a genuinely flipped reduced 5x5 (seed 1: 8 wings bad, shadow parity 0). Best after 6 restarts: score 8 -- 4 wings bad, i.e. 2 dedges still flipped, shadow legal. No exact fixer.
+- Blocked: finding the odd-slice + center-restoration fixer needs a smarter structured derivation than beam search or local search, and this session's budget is spent. Recorded so the next session does not redo it.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
