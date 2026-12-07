@@ -399,3 +399,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - `demos/rubiks-twin/README.md` now states what the project is (engine + web app), the layout, the commands (install/dev/build/test/typecheck), the feature set and the Vercel deployment path. It is the "what" view; the board stays in DOCS.md and the why stays here.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- F2L grown to 30 cases
+
+- 12 more candidate F2L algs; `buildF2L` accepted 6 new distinct cases (30 total) and rejected the rest as AUF/rotation duplicates of existing cases. The double-coset key keeps doing the pruning; no alg needed hand classification.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
