@@ -26,9 +26,12 @@ killed after. Commit after every verified step.
   for 5+.
 - Speedcubing layer in the web app: scramble notation, WCA inspection
   (15s, +2/DNF), smart timer (starts on first move, stops on solved),
-  best/ao5/ao12 persisted per size, +2/DNF/delete/clear on the last solve,
-  times chart, move pad with layer depth, undo, replay scrubber, coach mode
-  (live 3x3 phase hints), keyboard moves.
+  best/ao5/ao12/ao50/ao100/mean persisted per size, +2/DNF/delete/clear on the
+  last solve, times chart, move pad with layer depth, undo, replay scrubber,
+  coach mode (live 3x3 phase hints), keyboard moves.
+- Blindfold mode: the 3D view and net are covered while the clock runs;
+  blind times live in a separate per-size list (`<n>:bld`).
+- Time lists export to / import from `rubiks-twin-times.json`.
 
 **Resume here:**
 1. 5x5 wings: after centers + pairing + shadow solve the residual is 24
@@ -41,6 +44,9 @@ killed after. Commit after every verified step.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
+5. Feature queue (no dependence on 5x5+ solving): algorithm trainer
+   (verified PLL/OLL drill sets), named sessions, custom color scheme,
+   per-case drill stats.
 
 ## Tasks
 
@@ -66,4 +72,5 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 all sizes 2..7 playable in the web app — `aff3755`
 - [x] 2026-12-07 replay scrubber (view-only state reconstruction) — `046eeda`
 - [x] 2026-12-07 coach mode (live 3x3 phase hints) + times chart — `7081b39`
-- [x] 2026-12-07 blindfold mode (covered view, separate BLD times) — this commit
+- [x] 2026-12-07 blindfold mode (covered view, separate BLD times) — `9ca1bc3`
+- [x] 2026-12-07 deeper stats (ao50/ao100/mean) + export/import — `d88dddf`
