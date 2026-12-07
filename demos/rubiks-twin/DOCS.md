@@ -50,14 +50,13 @@ killed after. Commit after every verified step.
 
 **Resume here:**
 1. 7x7 solve: centers, exact pairing and the shadow all succeed, but the
-   final wing repair is always odd. After the shadow solve the within-dedge
-   residual has odd parity on an orbit, and every library move is even per
-   orbit, so no pure wing word can fix it. One slice turn toggles parity, but
-   the re-reduction's center slices randomize it back (4/4 rounds odd on seed
-   1). Needed: one OLL-parity-style word -- odd on a wing orbit, color-neutral
-   on centers, identity on the shadow. Measured: face turns are even per
-   orbit, wide-2 turns odd on orbit 0, and all center-preserving library
-   generators are even. Until then the web Solve gate stays at n <= 6.
+   final wing repair can be odd on orbit 1. Known: the classic parity word is
+   odd on orbit 0 only, and no conjugation moves that oddness (whole-cube
+   rotations preserve wing orbits, proven in `wings.test.ts`); face turns are
+   even per orbit, layer-3 turns are odd on orbit 1 only but disturb centers,
+   and the re-reduction's center slices randomize parity back. Needed: a word
+   odd on orbit 1 that is center- and shadow-neutral. Until then the web Solve
+   gate stays at n <= 6.
 2. Move count is the other weak spot: each 3-cycle is a conjugated library
    word, so 6x6 solutions run ~23k moves. Fewer/shorter generators or a
    smarter 3-cycle decomposition is the lead.

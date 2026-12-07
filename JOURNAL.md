@@ -405,3 +405,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 12 more candidate F2L algs; `buildF2L` accepted 6 new distinct cases (30 total) and rejected the rest as AUF/rotation duplicates of existing cases. The double-coset key keeps doing the pruning; no alg needed hand classification.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- 7x7 parity: the classic word is orbit-0 only
+
+- The classic OLL-parity word is odd on wing orbit 0 and even on orbit 1. Conjugating it by a whole-cube rotation cannot move the oddness: every rotation preserves each wing slot's orbit (outer wing stays outer), now proven in `wings.test.ts` by mapping slots through the facelet geometry.
+- `planWingFix` now returns `{ moves, odd }` so the reduction knows which orbit is odd instead of guessing; `solveBig` applies the classic word only when orbit 0 is odd, otherwise it re-reduces.
+- The parity guard checks the actual permutation parity per orbit: an even count of wrong slots is not an even permutation (two slots make one transposition). This was the unguarded "odd permutation" throw from `permMoves` inside the parity retry.
+- 7x7 end to end stays open: the remaining case is an odd residual on orbit 1, which needs a word built around a slice that is odd there (layer 3 is) while staying center- and shadow-neutral. A center re-solve after the slice is where the parity gets randomized.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

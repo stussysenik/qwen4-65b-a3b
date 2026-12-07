@@ -402,13 +402,21 @@ export function readWingPerm(s: Uint8Array, model: WingModel, orbits?: readonly 
   return W;
 }
 
+export interface WingFixPlan {
+  /** Moves that bring every wing home, when the residual is even per orbit. */
+  moves: Move[] | null;
+  /** Orbits whose residual permutation is odd: only a slice or a parity word toggles those. */
+  odd: number[];
+}
+
 /**
  * Moves that bring every wing home: the even-gauge color permutation, then a
- * transposition inside each dedge still showing wrong colors. Null when the
- * residual is not an even set of transpositions per orbit -- only a slice can
- * change the wing parity, and the caller re-reduces instead.
+ * transposition inside each dedge still showing wrong colors. Null moves when
+ * the residual is not an even permutation per orbit -- only a slice, or a word
+ * odd on that orbit, can change the wing parity -- and the caller re-reduces
+ * or applies a parity word instead.
  */
-export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?: (msg: string) => void): Move[] | null {
+export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?: (msg: string) => void): WingFixPlan {
   const model = solver.model;
   const face = (f: number): number => faceOfFacelet(f, model.n);
   const isWrong = (st: Uint8Array, k: number): boolean => {
@@ -426,23 +434,55 @@ export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?:
     const bad = g.filter((k) => isWrong(t, k));
     for (let o = 0; o < solver.orbits.length; o++) {
       const at = new Set(solver.orbits[o]);
-      const bs = bad.filter((k) => at.has(k));
-      if (bs.length % 2) return null;
-      pending[o].push(...bs);
+      pending[o].push(...bad.filter((k) => at.has(k)));
     }
   }
+  // Pair wrong slots and realize the transpositions: the wing group is A24 per
+  // orbit, so the permutation is constructible exactly when each orbit's
+  // restriction is even. An even COUNT of slots is not an even permutation --
+  // two slots make one transposition -- so check the parity itself.
   for (let o = 0; o < pending.length; o++) {
     const bs = pending[o];
-    if (bs.length % 2) {
-      if (log) log(`wing fix odd on orbit ${o}`);
-      return null;
-    }
-    for (let i = 0; i < bs.length; i += 2) [G[bs[i]], G[bs[i + 1]]] = [G[bs[i + 1]], G[bs[i]]];
+    for (let i = 0; i + 1 < bs.length; i += 2) [G[bs[i]], G[bs[i + 1]]] = [G[bs[i + 1]], G[bs[i]]];
+  }
+  const odd: number[] = [];
+  for (let o = 0; o < solver.orbits.length; o++) {
+    const slots = solver.orbits[o];
+    const at = new Map(slots.map((k, i) => [k, i]));
+    const sub = new Uint8Array(slots.length);
+    slots.forEach((k, i) => (sub[i] = at.get(G[k])!));
+    if (parity(sub) === 1) odd.push(o);
+  }
+  if (odd.length > 0) {
+    if (log) log(`wing fix odd on orbit ${odd.join(",")}`);
+    return { moves: null, odd };
   }
   const fix = permMoves(solver, G);
   const u = cube.applyAll(t, fix);
-  if (model.slots.some((_, k) => isWrong(u, k))) return null;
-  return moves.concat(fix);
+  if (model.slots.some((_, k) => isWrong(u, k))) return { moves: null, odd: [] };
+  return { moves: moves.concat(fix), odd: [] };
+}
+
+/**
+ * The classic OLL-parity word (`r2 B2 U2 l U2 r' U2 r U2 F2 r F2 l' B2 r2`).
+ * On 7x7 it swaps two wings of orbit 0 while centers and the 3x3 shadow stay
+ * solved (proven in wings.test.ts) -- the one parity toggle the even 3-cycle
+ * fix cannot realize, since face turns are even per orbit and only slices are
+ * odd. Call it for n = 7 only: its orbit effect is size-specific, and no
+ * conjugation can move it to the other orbit (rotations preserve wing orbits,
+ * also proven in wings.test.ts).
+ */
+export function ollParityWord(): Move[] {
+  const f = (face: number) => (turn: number): Move => ({ face, depth: 1, turn });
+  const w = (face: number) => (turn: number): Move => ({ face, depth: 2, turn });
+  const inv = (t: number): number => (t === 1 ? 1 : t === 0 ? 2 : 0);
+  const R = f(1), Rw = w(1), L = f(4), Lw = w(4), B = f(5), U = f(0), F = f(2);
+  const r = (t: number): Move[] => [Rw(t), R(inv(t))];
+  const l = (t: number): Move[] => [Lw(t), L(inv(t))];
+  return [
+    ...r(1), B(1), U(1), ...l(0), U(1), ...r(2), U(1), ...r(0), U(1),
+    F(1), ...r(0), F(1), ...l(2), B(1), ...r(1),
+  ];
 }
 
 /**

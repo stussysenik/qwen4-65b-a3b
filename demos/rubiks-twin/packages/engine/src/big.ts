@@ -19,7 +19,7 @@ import {
 } from "./nxn";
 import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED, cornerOrientation, edgeOrientation, type State } from "./core";
 import { solvePhases } from "./solve";
-import { buildWingSolver, permMoves, planPairSort, planWingFix, type WingSolver } from "./wingfix";
+import { buildWingSolver, ollParityWord, permMoves, planPairSort, planWingFix, type WingSolver } from "./wingfix";
 
 export type Seq = Move[];
 
@@ -963,7 +963,16 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
     if (log) log(`shadow clean but cube unsolved round ${round}`);
     if (n >= 5) {
       wingSolver ??= buildWingSolver(cube, edgeLibrary(cube));
-      const fix = planWingFix(wingSolver, cube, s);
+      let plan = planWingFix(wingSolver, cube, s, log);
+      if (plan.moves === null && n === 7 && plan.odd.includes(0)) {
+        // Odd wing residual on orbit 0. The classic parity word is odd on that
+        // orbit while leaving centers and the shadow solved, so the exact fix
+        // can then finish without a re-reduction. Orbit 1 has no such word yet
+        // (rotations preserve the orbits), so it falls through to the slice path.
+        push(ollParityWord());
+        plan = planWingFix(wingSolver, cube, s, log);
+      }
+      const fix = plan.moves;
       if (fix) {
         push(fix);
         if (s.every((v, i) => v === solved[i])) return simplifySeq(out);
