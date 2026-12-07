@@ -397,7 +397,7 @@ function apply(labels: Uint8Array, perm: Perm): Uint8Array {
 
 // --- centers ---------------------------------------------------------------
 
-export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (msg: string) => void): Move[] {
+export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (msg: string) => void, retries = 1): Move[] {
   const n = cube.n;
   const pos = centerPositions(n);
   if (pos.length === 0) return [];
@@ -474,8 +474,31 @@ export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (
     labels = fin.labels;
     log?.(`centers endgame ${opts.score(labels)}/${labels.length}`);
   }
-  if (opts.score(labels) < labels.length && !partial) throw new Error(`centers stuck at ${opts.score(labels)}/${labels.length}`);
+  if (opts.score(labels) < labels.length && !partial) {
+    // The greedy + 3-cycle endgame can land in a bad basin: restart from a
+    // face turn, which reshuffles the orbits the endgame could not finish.
+    if (retries > 0) {
+      for (let face = 0; face < 6; face++) {
+        for (const turn of [0, 1, 2]) {
+          const escape: Move = { face, depth: 1, turn };
+          const prefix: Seq = [...out, escape];
+          try {
+            log?.(`centers restart after ${movesLabel(escape)}`);
+            const rest = solveCenters(cube, cube.applyAll(state, prefix), false, log, retries - 1);
+            return [...prefix, ...rest];
+          } catch {
+            // try the next escape
+          }
+        }
+      }
+    }
+    throw new Error(`centers stuck at ${opts.score(labels)}/${labels.length}`);
+  }
   return out;
+}
+
+function movesLabel(m: Move): string {
+  return `${"URFDLB"[m.face]}${m.depth > 1 ? m.depth : ""}${m.turn === 1 ? "2" : m.turn === 2 ? "'" : ""}`;
 }
 
 // ---- Edge pairing --------------------------------------------------------

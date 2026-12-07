@@ -344,3 +344,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Solve/Hint are enabled for 2..6; 7x7 stays gated on the centers endgame.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- centers restart out of a stuck endgame
+
+- The 7x7 center solve stalled at 113/150 on a 50-move scramble: the greedy plus 3-cycle endgame has reachable-limit basins, not a bug in the 3-cycles.
+- `solveCenters` now retries from a face quarter turn when the endgame cannot finish (up to a small budget), recomputing the start state as `state` after the moves already emitted -- composing the escape with the recursion's own start was the first bug, caught because the labels read 150/150 while the real cube had 118 wrong center facelets.
+- 7x7 seed 1, 50-move scramble: solved in 14 s after two restarts; regression test added.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

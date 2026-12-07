@@ -43,6 +43,14 @@ describe("centers", () => {
       console.log(`${n}x${n} centers x${seeds} total=${Date.now() - t0}ms worst=${worst} moves`);
     }, 120000);
   }
+  // The 50-move scramble traps the greedy + 3-cycle endgame in a bad basin on
+  // 7x7; the face-turn restart is what finishes it.
+  it("restarts out of a stuck 7x7 endgame", () => {
+    const cube = new Cube(7);
+    const state = scramble(cube, 1, 50);
+    const after = cube.applyAll(state, solveCenters(cube, state));
+    expect(centersSolved(cube, after)).toBe(true);
+  }, 300000);
 });
 
 describe("edges", () => {
