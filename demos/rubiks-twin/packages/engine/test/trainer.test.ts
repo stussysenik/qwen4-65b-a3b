@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDrill, createCube, Cube, parseAlg, PLL_CASES, SOLVED } from "../src";
+import { buildDrill, createCube, Cube, OLL_CASES, parseAlg, PLL_CASES, SOLVED } from "../src";
 
 describe("alg notation", () => {
   it("parses faces, wide turns, slices and rotations", () => {
@@ -56,5 +56,11 @@ describe("drill gate", () => {
     const { cases, rejected } = buildDrill(PLL_CASES);
     for (const r of rejected) console.log(`rejected ${r.name}: ${r.why}`);
     expect(cases.length).toBe(PLL_CASES.length);
+  });
+
+  it("verifies every OLL alg before it can be drilled", () => {
+    const { cases, rejected } = buildDrill(OLL_CASES);
+    for (const r of rejected) console.log(`rejected ${r.name}: ${r.why}`);
+    expect(cases.length).toBe(OLL_CASES.length);
   });
 });

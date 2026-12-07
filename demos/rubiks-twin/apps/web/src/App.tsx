@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  buildDrill, Cube, createCube, moveNameN, PLL_CASES, solveAny, solvePhases, codeToMove,
+  buildDrill, Cube, createCube, moveNameN, OLL_CASES, PLL_CASES, solveAny, solvePhases, codeToMove,
   type DrillCase, type Move, type StateN,
 } from "@rubiks/engine";
 import { CubeScene } from "./scene";
@@ -32,7 +32,7 @@ const TIMES_KEY = "rubiks-twin-times";
 
 // The drill set is gated once at module load: only algs the engine proved legal
 // last-layer cases are offered, so a wrong remembered alg can never be drilled.
-const DRILL_CASES: DrillCase[] = buildDrill(PLL_CASES).cases;
+const DRILL_CASES: DrillCase[] = buildDrill([...PLL_CASES, ...OLL_CASES]).cases;
 
 const DRILL_KEY = "rubiks-twin-drill";
 

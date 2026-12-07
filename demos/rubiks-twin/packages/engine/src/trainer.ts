@@ -187,3 +187,26 @@ const PLL: Array<[string, string]> = [
 ];
 
 export const PLL_CASES: DrillEntry[] = PLL.map(([name, alg]) => ({ name, alg, permOnly: true }));
+
+// OLL algs orient the last layer, so they leave it unoriented as a state: the
+// gate checks F2L intact and LL pieces only, never orientation. Labels are the
+// common shape names, best effort -- the gate proves the alg, not the name.
+const OLL: Array<[string, string]> = [
+  ["OLL Sune", "R U R' U R U2 R'"],
+  ["OLL Antisune", "R U2 R' U' R U' R'"],
+  ["OLL T", "F R U R' U' F'"],
+  ["OLL Cross", "F R U R' U' R U R' U' F'"],
+  ["OLL Pi", "R U2 R2 U' R2 U' R2 U2 R"],
+  ["OLL Chameleon", "r U R' U' r' F R F'"],
+  ["OLL Headlights", "R2 D R' U2 R D' R' U2 R'"],
+  ["OLL Bowtie", "F' r U R' U' r' F R"],
+  ["OLL Fish", "F R' F' R U R U' R'"],
+  ["OLL T-shape", "R U R' U' R' F R F'"],
+  ["OLL P1", "F U R U' R' F'"],
+  ["OLL P2", "F' U' L' U L F"],
+  ["OLL C", "R' U' R' F R F' U R"],
+  ["OLL L", "R' U' F U R U' R' F' R"],
+  ["OLL W", "R U B' U' R' U R B R'"],
+];
+
+export const OLL_CASES: DrillEntry[] = OLL.map(([name, alg]) => ({ name, alg }));

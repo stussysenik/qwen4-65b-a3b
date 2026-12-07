@@ -218,3 +218,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - OLL drill subset
+
+- `OLL_CASES` in `trainer.ts`: 15 well-known OLL algs (Sune, Antisune, T, Cross, Pi, Chameleon, Headlights, Bowtie, Fish, T-shape, P1, P2, C, L, W), all non-permOnly since OLL leaves the last layer unoriented by design.
+- Every one passes the gate: F2L intact, LL pieces only, inverse roundtrip, distinct modulo AUF; the test asserts cases.length equals the entry count so a bad alg fails loudly instead of silently dropping out.
+- Web Drill panel now builds its case list from PLL + OLL together.
+- Labels stay best effort: the gate proves an alg is a legal LL case, not that its remembered name is the official OLL number.
+- Verified with `pnpm --filter @rubiks/engine test` (43 passed, 12 files) and `pnpm --filter @rubiks/web build`.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
