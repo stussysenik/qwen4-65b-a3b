@@ -52,7 +52,13 @@ killed after. Commit after every verified step.
    Deeper-beam measurement 2026-12-07 (seed 1): the aimed beam misses at
    w300 d14, w300 d16, w200 d18 and bidir w200 d20, each in ~1 s -- depth is
    NOT the limiting factor, so the next lead is a different search strategy
-   (e.g. 3-cycle-aware greedy descent), not a wider beam.
+   (e.g. 3-cycle-aware greedy descent), not a wider beam. Descent result
+   2026-12-07 (seed 1): the library DOES contain 3-cycles (two per move,
+   e.g. `lib[100]` wing cycles 3,3) but 60 randomized restarts never beat
+   the start -- no single library move lowers the 12/36 mismatch, so the
+   residual is a local minimum for greedy descent too. Next lead: exact
+   meet-in-the-middle over DEDUPED wing permutations (many library moves
+   share one wing perm), not heuristic search.
    The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
    does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).

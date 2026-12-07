@@ -264,3 +264,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Scratch test deleted after the run; only this record and the DOCS resume item are committed.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - 3-cycle descent stalls at the start
+
+- Measured the wing cycle structure of library moves on 5x5: they range from two 4-cycles to four 2-cycles to two 3-cycles, so 3-cycles ARE available.
+- Ran 60 randomized-restart greedy descents on the seed-1 residual (12/36 oriented mismatches): not one move in 2569 candidates lowers the mismatch count, so every restart stalls at the start.
+- Conclusion: the residual is a local minimum for heuristic search in both beam and descent forms; the next lead is exact meet-in-the-middle over DEDUPED wing permutations of library moves (the library surely has far fewer distinct wing perms than 2569 moves).
+- Scratch test deleted; DOCS resume item updated.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
