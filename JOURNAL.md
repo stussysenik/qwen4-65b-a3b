@@ -544,3 +544,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Engine suite 18 files / 88 tests green; typecheck clean.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- OpenSpec ledger for the puzzle roadmap
+
+- OpenSpec 1.4.1 initialized in `demos/rubiks-twin/` (`--tools opencode`), so the remaining product work is a validated change instead of prose.
+- Change `pyraminx-web` (validated 4/4: proposal, design, specs, tasks) carries the immediate milestone: solid-driven scene, WCA notation, random-state scrambles, trainer.
+- The longer puzzle-family arc (Skewb, Megaminx, Square-1, Clock) stays in the board's resume queue; one change per milestone keeps every change archivable.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

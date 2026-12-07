@@ -59,9 +59,14 @@ killed after. Commit after every verified step.
 - Tetrahedron engine (`tetra.ts`) proven by `tetra.test.ts`: facelet/world
   roundtrip at n=2,3,4; every turn a bijection of order 3; Pyraminx supports
   (tip 3, big 12); pieces derived from move signatures = 14 (4 tips, 4
-  centers, 6 edges), no piece ever torn. Group orders derived from the tables:
-  edges 11,520, centers 81, tips 81 → 75,582,720 positions, matching the
-  published Pyraminx count.
+  centers, 6 edges), no piece ever torn; `tetraFaceletCorners` tiles each face
+  exactly (area 2*sqrt(3), outward winding). Group orders derived from the
+  tables: edges 11,520, centers 81, tips 81 → 75,582,720 positions, matching
+  the published Pyraminx count.
+- Pyraminx solver (`pyraminx.ts`, `ff9b724`): exact two-stage solve. The
+  (edges, centers) quotient is 933,120 states (= 11,520 x 81, centers
+  uncoupled) with max depth 11 big turns; BFS descent is optimal there, tips
+  finish last with tip turns. Worst 12 moves over 40 seeded scrambles.
 
 **Resume here:**
 1. Move count: centers are capped (`3ed9ec2`) — 19296 → 602 moves on the seed
@@ -88,9 +93,13 @@ killed after. Commit after every verified step.
 5. Feature queue: the next puzzle family. Spec written at
    `docs/pyraminx-spec.md` (Pyraminx first; the `Solid` seam also fits Skewb
    and Megaminx, Square-1 needs its own). The `docs/` folder is new: durable
-   specs live there, the board stays the ledger. Owner can veto the layout.
-   Tetra geometry is proven (`tetra.test.ts`); next is the Pyraminx solver
-   (piece model → search) and a solid-driven web scene.
+   specs live there, the board stays the ledger. Tetra geometry is proven
+   (`tetra.test.ts`), the Pyraminx solver is exact (`pyraminx.ts`). The active
+   plan is the OpenSpec change `pyraminx-web`
+   (`openspec/changes/pyraminx-web/`, validated 4/4): solid-driven scene,
+   WCA notation, random-state scrambles, trainer. Run
+   `openspec status --change pyraminx-web` to resume. Owner can veto the
+   layout.
 
 ## Tasks
 
@@ -141,3 +150,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 random-state scrambles for 2x2/3x3 (uniform legal state, solved and inverted), wired into the web Scramble button — this commit
 - [x] 2026-12-07 next puzzle family: Pyraminx spec at `docs/pyraminx-spec.md`, `Solid` seam, tetrahedron engine (geometry + derived piece/group proof, 75,582,720) — `fde5c51`, this commit
 - [ ] 2026-12-07 Pyraminx solver + web scene (solid-driven mesh), then Skewb on the same seam
+- [x] 2026-12-07 tetrahedron solid + facelet corners tile proof
+- [x] 2026-12-07 Pyraminx exact solver, 933,120-state quotient, max 11 big turns — `ff9b724`
+- [x] 2026-12-07 share tetra piece derivation between solid and solver — `0d242a6`
+- [ ] 2026-12-07 Pyraminx web surface + trainer (OpenSpec `pyraminx-web`)
