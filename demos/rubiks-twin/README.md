@@ -1,0 +1,44 @@
+# rubiks-twin
+
+A Rubik's cube digital twin and speedcubing trainer: a generic NxN cube engine
+in TypeScript, a solver for every standard size, and a three.js web app with a
+timer, sessions, drills and a blindfold mode.
+
+## Layout
+
+- `packages/engine/` - pure TypeScript engine, consumed as source:
+  - `core.ts` - 3x3 facelet model, derived move tables, piece geometry
+  - `nxn.ts` - generic NxN cube (`Cube`, wide moves, edge pieces/wings)
+  - `solve.ts` / `solve2.ts` - 3x3 layer-by-layer and 2x2 corner-PDB solvers
+  - `big.ts` - big-cube reduction: centers, edge pairing, parity, shadow
+  - `wingfix.ts` - wing permutation algebra and the exact pair-sort
+  - `trainer.ts` - alg parser plus the gated OLL/PLL/F2L drill sets
+- `apps/web/` - Vite + React + three.js app (scene, 2D net, timer, drills)
+
+## Commands
+
+```sh
+pnpm install            # workspace install
+pnpm dev                # vite dev server
+pnpm build              # turbo build (@rubiks/web)
+pnpm test               # engine tests (vitest)
+pnpm typecheck          # tsc --noEmit everywhere
+```
+
+Engine tests only: `pnpm --filter @rubiks/engine test`.
+Single test file: `cd packages/engine && pnpm exec vitest run test/<file>.test.ts`.
+
+## Features
+
+- Playable 2x2 through 7x7 with wide moves, a move pad and a 2D net.
+- Solvers: 2x2 (IDA* over corner PDBs), 3x3 (layer by layer), 4x4-6x6
+  (reduction: centers, exact edge pairing, parity repair, 3x3 shadow).
+- Timer with WCA inspection (+2 / DNF), per-size sessions, ao5/ao12/ao50/ao100,
+  named sessions, export/import, replay scrubber, times chart.
+- Trainer: OLL (57), PLL and F2L drills, each offered only after the engine
+  proves the alg legal; per-case times.
+- Blindfold mode (covered view, separate BLD times), coach mode, custom colors.
+
+## Deployment
+
+`vercel.json` builds `@rubiks/web` and serves `apps/web/dist`.
