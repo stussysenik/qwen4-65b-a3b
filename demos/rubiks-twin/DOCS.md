@@ -64,9 +64,9 @@ killed after. Commit after every verified step.
    that on 6x6.
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
-5. Feature queue (no dependence on 5x5+ solving): OLL set is 40 of 57
-   verified algs (2026-12-07 batch of 25, every one gate-accepted and none
-   oriented); a full F2L/2-look trainer is the natural next trainer step.
+5. Feature queue (no dependence on 5x5+ solving): the OLL set is complete,
+   all 57 cases gate-verified; a full F2L/2-look trainer is the natural next
+   trainer step.
 
 ## Tasks
 
@@ -82,6 +82,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 drill gate in the engine (verified LL algs, AUF dedupe) + web Drill panel
 - [x] 2026-12-07 OLL drill subset: 15 algs, every one gate-verified
 - [x] 2026-12-07 OLL grown to 40: 25 more algs, all gate-accepted, none oriented
+- [x] 2026-12-07 OLL set complete, 57/57 verified — `2127b07`
 - [x] 2026-12-07 custom color scheme (3D + net share one palette, persisted)
 - [x] 2026-12-07 named sessions (name per size/blind list, own store, export unchanged)
 - [ ] 5x5..7x7 edge pairing endgame

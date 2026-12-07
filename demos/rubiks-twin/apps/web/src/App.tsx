@@ -675,8 +675,12 @@ export default function App() {
             <label className="speed">
               Drill
               <select value={drillPick} onChange={(e) => setDrillPick(e.target.value)}>
-                {DRILL_CASES.map((c) => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
+                {["OLL edges", "OLL corners", "PLL corners", "PLL edges"].map((subset) => (
+                  <optgroup key={subset} label={subset}>
+                    {DRILL_CASES.filter((c) => c.subset === subset).map((c) => (
+                      <option key={c.name} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>

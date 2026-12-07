@@ -360,3 +360,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - The gate does the verification, so a misremembered alg cannot enter the set.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- drill cases tagged by 2-look step
+
+- `DrillCase.subset` groups every verified case into the 2-look method: OLL step 1 orients edges, step 2 orients corners (exactly 7 corner cases); PLL step 1 fixes corners, step 2 permutes edges once corners are home (H, Ua, Ub, Z).
+- The "Z" PLL entry was mislabeled: its alg left the corners permuted. Replaced with `M2 U M2 U M' U2 M2 U2 M' U2`, which keeps the corners home; the gate re-verified it.
+- The Drill picker renders one optgroup per subset.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

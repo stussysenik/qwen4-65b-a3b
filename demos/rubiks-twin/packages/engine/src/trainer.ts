@@ -65,6 +65,8 @@ export interface DrillCase {
   caseState: StateN;
   /** Canonical signature modulo a leading AUF (U rotation). */
   key: string;
+  /** 2-look grouping: which step of the two-step method this case belongs to. */
+  subset: string;
 }
 
 export interface DrillBuild {
@@ -154,7 +156,19 @@ export function buildDrill(entries: readonly DrillEntry[]): DrillBuild {
       continue;
     }
     byKey.set(key, entry.name);
-    cases.push({ name: entry.name, alg: entry.alg, moves, caseState, key });
+    // 2-look grouping: OLL step 1 only orients edges, step 2 only corners;
+    // PLL step 1 fixes corners, step 2 fixes edges once the corners are home.
+    const home = (positions: ReadonlyArray<{ facelets: readonly number[] }>): boolean =>
+      positions.every((p) => p.facelets.every((fl) => caseState[fl] === SOLVED[fl]));
+    const oriented = (positions: ReadonlyArray<{ facelets: readonly number[] }>): boolean =>
+      positions.every((p) => {
+        const u = p.facelets.find((fl) => Math.floor(fl / 9) === 0)!;
+        return caseState[u] === SOLVED[u];
+      });
+    const subset = entry.permOnly === true
+      ? home(CORNER_POSITIONS) ? "PLL edges" : "PLL corners"
+      : oriented(EDGE_POSITIONS) ? "OLL corners" : "OLL edges";
+    cases.push({ name: entry.name, alg: entry.alg, moves, caseState, key, subset });
   }
   return { cases, rejected };
 }
@@ -183,7 +197,7 @@ const PLL: Array<[string, string]> = [
   ["Ub", "R2 U R U R' U' R' U' R' U R'"],
   ["V", "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2"],
   ["Y", "F R U' R' U' R U R' F' R U R' U' R' F R F'"],
-  ["Z", "M' U M2 U M2 U M' U2 M2"],
+  ["Z", "M2 U M2 U M' U2 M2 U2 M' U2"],
 ];
 
 export const PLL_CASES: DrillEntry[] = PLL.map(([name, alg]) => ({ name, alg, permOnly: true }));

@@ -63,4 +63,15 @@ describe("drill gate", () => {
     for (const r of rejected) console.log(`rejected ${r.name}: ${r.why}`);
     expect(cases.length).toBe(OLL_CASES.length);
   });
+
+  it("groups drill cases into the 2-look steps", () => {
+    const { cases } = buildDrill([...PLL_CASES, ...OLL_CASES]);
+    const count = (subset: string): number => cases.filter((c) => c.subset === subset).length;
+    // With the edges oriented, exactly 7 corner-orientation cases remain.
+    expect(count("OLL corners")).toBe(7);
+    expect(count("OLL edges") + count("OLL corners")).toBe(OLL_CASES.length);
+    // 2-look PLL: 4 edge permutations once the corners are home (H, Ua, Ub, Z).
+    expect(count("PLL edges")).toBe(4);
+    expect(count("PLL corners") + count("PLL edges")).toBe(PLL_CASES.length);
+  });
 });
