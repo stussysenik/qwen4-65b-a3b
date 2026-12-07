@@ -200,6 +200,9 @@ export default function App() {
   const coachRef = useRef(false);
   const blindRef = useRef(false);
   const importRef = useRef<HTMLInputElement>(null);
+  const workerRef = useRef<Worker | null>(null);
+  const pendingRef = useRef(new Map<number, { resolve: (m: Move[]) => void; reject: (e: Error) => void }>());
+  const nextIdRef = useRef(1);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -212,6 +215,7 @@ export default function App() {
   const [coach, setCoach] = useState(false);
   const [blind, setBlind] = useState(false);
   const [message, setMessage] = useState("");
+  const [solving, setSolving] = useState(false);
   const [scrambleText, setScrambleText] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [lastMs, setLastMs] = useState<number | null>(null);
@@ -313,6 +317,26 @@ export default function App() {
     void pump();
   };
 
+  // Big-cube reduction blocks for tens of seconds, so n >= 4 runs in a worker.
+  const solveInWorker = (snapshot: StateN, size: number): Promise<Move[]> => {
+    if (!workerRef.current) {
+      const w = new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" });
+      w.onmessage = (e: MessageEvent<{ id: number; moves?: Move[]; error?: string }>) => {
+        const p = pendingRef.current.get(e.data.id);
+        if (!p) return;
+        pendingRef.current.delete(e.data.id);
+        if (e.data.moves) p.resolve(e.data.moves);
+        else p.reject(new Error(e.data.error ?? "solver failed"));
+      };
+      workerRef.current = w;
+    }
+    const id = nextIdRef.current++;
+    return new Promise((resolve, reject) => {
+      pendingRef.current.set(id, { resolve, reject });
+      workerRef.current?.postMessage({ id, state: snapshot, n: size });
+    });
+  };
+
   const enqueueUndo = (m: Move): void => {
     queueRef.current.push({ m, auto: true, undo: true });
     setQueued([...queueRef.current]);
@@ -387,29 +411,45 @@ export default function App() {
 
   const solveNow = (): void => {
     setDrillRun(null);
-    const run = (): void => {
+    const snapshot = stateRef.current;
+    void (async (): Promise<void> => {
       try {
         if (n === 3) {
-          const phases = solvePhases(stateRef.current);
+          const phases = solvePhases(snapshot);
           const groups = phases.map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
           setSolution(groups);
           setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "");
           enqueue(groups.flatMap((g) => g.moves), true);
-        } else {
-          const moves = solveAny(stateRef.current, n);
-          setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
-          setMessage(moves.length === 0 ? "already solved" : "");
-          enqueue(moves, true);
+          return;
         }
+        setSolving(true);
+        setMessage(`solving ${n}x${n}…`);
+        const moves = n >= 4 ? await solveInWorker(snapshot, n) : solveAny(snapshot, n);
+        if (stateRef.current !== snapshot) {
+          setMessage("cube changed while solving, solution discarded");
+          return;
+        }
+        setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+        if (moves.length > 300) {
+          // Big-cube solutions run to thousands of moves; animating them would
+          // take hours, so jump to solved and keep the list for reference.
+          queueRef.current = [];
+          setQueued([]);
+          stateRef.current = cubeRef.current.applyAll(snapshot, moves);
+          setState(stateRef.current);
+          startedAtRef.current = null;
+          setStartedAt(null);
+          setMessage(`solution applied (${moves.length} moves, too long to animate)`);
+          return;
+        }
+        setMessage(moves.length === 0 ? "already solved" : "");
+        enqueue(moves, true);
       } catch (e) {
         setMessage(e instanceof Error ? e.message : String(e));
+      } finally {
+        setSolving(false);
       }
-    };
-    // Big-cube reduction is synchronous and slow: paint the notice first.
-    if (n >= 5) {
-      setMessage(`solving ${n}x${n}, the reduction solver can take a minute`);
-      setTimeout(run, 50);
-    } else run();
+    })();
   };
 
   const stop = (): void => {
@@ -451,25 +491,30 @@ export default function App() {
   };
 
   const hintNow = (): void => {
-    const run = (): void => {
+    const snapshot = stateRef.current;
+    void (async (): Promise<void> => {
       try {
         if (n === 3) {
-          const groups = solvePhases(stateRef.current).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
+          const groups = solvePhases(snapshot).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
           setSolution(groups);
           setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "hint");
         } else if (solvable) {
-          const moves = solveAny(stateRef.current, n);
+          setSolving(true);
+          setMessage(`thinking ${n}x${n}…`);
+          const moves = n >= 4 ? await solveInWorker(snapshot, n) : solveAny(snapshot, n);
+          if (stateRef.current !== snapshot) {
+            setMessage("cube changed while solving, hint discarded");
+            return;
+          }
           setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
           setMessage(moves.length === 0 ? "already solved" : "hint");
         }
       } catch (e) {
         setMessage(e instanceof Error ? e.message : String(e));
+      } finally {
+        setSolving(false);
       }
-    };
-    if (n >= 5) {
-      setMessage(`thinking ${n}x${n}…`);
-      setTimeout(run, 50);
-    } else run();
+    })();
   };
 
   const penalize = (kind: "+2" | "dnf" | "del" | "clear"): void => {
@@ -543,7 +588,7 @@ export default function App() {
   }, [replayAt, history, n]);
 
   const busy = queued.length > 0;
-  const solvable = n <= 5;
+  const solvable = n <= 6;
   const blindfolded = blind && startedAt !== null;
   const drillTimes = drill ? loadDrillTimes(drill.name) : [];
   const bestDrill = drillTimes.some((t) => t >= 0) ? Math.min(...drillTimes.filter((t) => t >= 0)) : null;
@@ -569,10 +614,10 @@ export default function App() {
         <aside>
           <div className="row">
             <button onClick={scramble}>Scramble</button>
-            <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "the reduction solver for 6x6+ is next"}>
+            <button onClick={solveNow} disabled={!solvable || solving} title={solvable ? "" : "7x7 centers are not solved by the reduction yet"}>
               Solve
             </button>
-            <button onClick={hintNow} disabled={!solvable}>Hint</button>
+            <button onClick={hintNow} disabled={!solvable || solving}>Hint</button>
           </div>
           <div className="row">
             <button onClick={undo} disabled={!history.length || busy}>Undo</button>
@@ -716,9 +761,10 @@ export default function App() {
                   <h3>{g.name}</h3>
                   <div className="chips">
                     {g.moves.length === 0 ? <span className="muted">done</span> : null}
-                    {g.moves.map((m, i) => (
+                    {g.moves.slice(0, 120).map((m, i) => (
                       <span key={i} className="chip">{moveNameN(m)}</span>
                     ))}
+                    {g.moves.length > 120 ? <span className="chip muted">+{g.moves.length - 120} more</span> : null}
                   </div>
                 </div>
               ))
@@ -736,7 +782,7 @@ export default function App() {
             Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom.
           </p>
           <p className="hint muted">
-            {n <= 5 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for 6x6+ is next.`}
+            {n <= 6 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver does not finish 7x7 yet.`}
           </p>
         </aside>
       </main>

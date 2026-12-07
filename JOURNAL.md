@@ -335,3 +335,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 7x7 does not reach reduction yet: centers stall at 113/150 on a 50-move scramble (seed 1).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- web: solver in a Web Worker, 6x6 enabled
+
+- 6x6 reduction takes ~36 s in node, so the web app now runs every n >= 4 solve in `solver.worker.ts` (vite module worker, emitted as its own 36 kB chunk) instead of blocking the main thread.
+- A result is discarded if the cube changed while the worker ran (state is immutable, so reference equality is the check).
+- Solutions over 300 moves are applied instantly -- animating 23k moves at 60-600 ms each would take hours -- and the move list renders at most 120 chips per group.
+- Solve/Hint are enabled for 2..6; 7x7 stays gated on the centers endgame.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

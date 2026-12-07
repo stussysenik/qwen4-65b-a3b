@@ -28,9 +28,10 @@ killed after. Commit after every verified step.
   depth), which is why the odd case needs the slice. 4x4 seeds 1-4
   ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 36 s (~23k moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
-  enabled for 2..5 (the sizes `solveAny` supports), disabled with a reason
-  for 6/7. Big-cube solves paint a notice first: the reduction runs
-  synchronously on the main thread and can take a minute on 5x5.
+  enabled for 2..6, disabled with a reason for 7 (centers stall). Big-cube
+  solving runs in a Web Worker (`solver.worker.ts`) so the UI stays live;
+  solutions over 300 moves are applied instantly instead of animated, and
+  the move list renders at most 120 chips per group.
 - Speedcubing layer in the web app: scramble notation, WCA inspection
   (15s, +2/DNF), smart timer (starts on first move, stops on solved),
   best/ao5/ao12/ao50/ao100/mean persisted per size, +2/DNF/delete/clear on the
