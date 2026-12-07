@@ -317,3 +317,10 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - `solveBig` uses the wing fix for n=5 after the shadow solve; 5x5 seeds 1-3 now solve end to end (9-39 s, 1811-3189 moves). Engine suite 48/48 green, 13 files.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- web: 5x5 Solve/Hint enabled
+
+- `solvable` is now `n <= 5`; Solve and Hint paint a notice and defer the synchronous reduction by 50 ms so the UI can render before the main thread blocks.
+- Web build green (`pnpm --filter @rubiks/web build`).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

@@ -26,8 +26,9 @@ killed after. Commit after every verified step.
   takes one slice turn + re-pair. 4x4 seeds 1-4 ~1-1.5 s; 5x5 seeds 1-3
   9-39 s (2755/1811/3189 moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
-  enabled for 2/3/4 (the sizes `solveAny` supports), disabled with a reason
-  for 5+.
+  enabled for 2..5 (the sizes `solveAny` supports), disabled with a reason
+  for 6/7. Big-cube solves paint a notice first: the reduction runs
+  synchronously on the main thread and can take a minute on 5x5.
 - Speedcubing layer in the web app: scramble notation, WCA inspection
   (15s, +2/DNF), smart timer (starts on first move, stops on solved),
   best/ao5/ao12/ao50/ao100/mean persisted per size, +2/DNF/delete/clear on the

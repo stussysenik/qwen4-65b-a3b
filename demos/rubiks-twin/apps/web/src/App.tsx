@@ -387,22 +387,29 @@ export default function App() {
 
   const solveNow = (): void => {
     setDrillRun(null);
-    try {
-      if (n === 3) {
-        const phases = solvePhases(stateRef.current);
-        const groups = phases.map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
-        setSolution(groups);
-        setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "");
-        enqueue(groups.flatMap((g) => g.moves), true);
-      } else {
-        const moves = solveAny(stateRef.current, n);
-        setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
-        setMessage(moves.length === 0 ? "already solved" : "");
-        enqueue(moves, true);
+    const run = (): void => {
+      try {
+        if (n === 3) {
+          const phases = solvePhases(stateRef.current);
+          const groups = phases.map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
+          setSolution(groups);
+          setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "");
+          enqueue(groups.flatMap((g) => g.moves), true);
+        } else {
+          const moves = solveAny(stateRef.current, n);
+          setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+          setMessage(moves.length === 0 ? "already solved" : "");
+          enqueue(moves, true);
+        }
+      } catch (e) {
+        setMessage(e instanceof Error ? e.message : String(e));
       }
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    }
+    };
+    // Big-cube reduction is synchronous and slow: paint the notice first.
+    if (n >= 5) {
+      setMessage(`solving ${n}x${n}, the reduction solver can take a minute`);
+      setTimeout(run, 50);
+    } else run();
   };
 
   const stop = (): void => {
@@ -444,19 +451,25 @@ export default function App() {
   };
 
   const hintNow = (): void => {
-    try {
-      if (n === 3) {
-        const groups = solvePhases(stateRef.current).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
-        setSolution(groups);
-        setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "hint");
-      } else if (solvable) {
-        const moves = solveAny(stateRef.current, n);
-        setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
-        setMessage(moves.length === 0 ? "already solved" : "hint");
+    const run = (): void => {
+      try {
+        if (n === 3) {
+          const groups = solvePhases(stateRef.current).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
+          setSolution(groups);
+          setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "hint");
+        } else if (solvable) {
+          const moves = solveAny(stateRef.current, n);
+          setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+          setMessage(moves.length === 0 ? "already solved" : "hint");
+        }
+      } catch (e) {
+        setMessage(e instanceof Error ? e.message : String(e));
       }
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    }
+    };
+    if (n >= 5) {
+      setMessage(`thinking ${n}x${n}…`);
+      setTimeout(run, 50);
+    } else run();
   };
 
   const penalize = (kind: "+2" | "dnf" | "del" | "clear"): void => {
@@ -530,7 +543,7 @@ export default function App() {
   }, [replayAt, history, n]);
 
   const busy = queued.length > 0;
-  const solvable = n === 2 || n === 3 || n === 4;
+  const solvable = n <= 5;
   const blindfolded = blind && startedAt !== null;
   const drillTimes = drill ? loadDrillTimes(drill.name) : [];
   const bestDrill = drillTimes.some((t) => t >= 0) ? Math.min(...drillTimes.filter((t) => t >= 0)) : null;
@@ -556,7 +569,7 @@ export default function App() {
         <aside>
           <div className="row">
             <button onClick={scramble}>Scramble</button>
-            <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "reduction solver for 5x5+ is next"}>
+            <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "the reduction solver for 6x6+ is next"}>
               Solve
             </button>
             <button onClick={hintNow} disabled={!solvable}>Hint</button>
@@ -723,7 +736,7 @@ export default function App() {
             Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom.
           </p>
           <p className="hint muted">
-            {n <= 4 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for big cubes is next.`}
+            {n <= 5 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for 6x6+ is next.`}
           </p>
         </aside>
       </main>
