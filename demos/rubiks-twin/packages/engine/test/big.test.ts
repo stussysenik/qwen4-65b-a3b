@@ -3,7 +3,7 @@ import {
   Cube, createCube, mulberry32, solveCenters, centerPositions, edgePositions,
   type Move, type StateN,
 } from "../src";
-import { solveEdges, pairLabels, pairTargets } from "../src/big";
+import { solveEdges, pairLabels, pairTargets, solveBig } from "../src/big";
 
 function scramble(cube: Cube, seed: number, len: number): StateN {
   const rng = mulberry32(seed);
@@ -59,4 +59,16 @@ describe("edges", () => {
       expect(pos.every((_, i) => labels[i] === target[i]), `seed ${seed}`).toBe(true);
     }
   }, 300000);
+});
+
+describe("reduction", () => {
+  it("solves 4x4 end to end", () => {
+    const cube = new Cube(4);
+    const solved = createCube(4);
+    for (const seed of [1, 4]) {
+      const state = scramble(cube, seed, 30);
+      const after = cube.applyAll(state, solveBig(cube, state));
+      expect(after.every((v, i) => v === solved[i]), `seed ${seed}`).toBe(true);
+    }
+  }, 600000);
 });

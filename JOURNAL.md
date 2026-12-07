@@ -130,3 +130,15 @@ Model: SubQ Savant 1.4 Free (opencode)
 - The pairing endgame is a beam over the center-color-preserving candidate library (score buckets + per-bucket dedupe keep it memory-bounded; FNV keys instead of strings).
 - 4x4 now fully pairs all 12 edge groups after centers; covered by `test/big.test.ts` ("pairs every edge on 4x4").
 - 5x5 endgame still misses (7-9 wings left); next is a transport-distance heuristic for the beam ranking.
+
+## 2026-12-07 — 4x4 solves end to end (reduction + parity)
+
+- `solveBig` now runs the full reduction: centers, edge pairing, parity repair, then the 3x3 shadow solved by the proven layer-by-layer solver and lifted back as outer turns.
+- Shadow parity is detected numerically from the reduced cube (`shadowOf` subsamples the outer ring; `shadowParity` reports perm mismatch / edge flip / corner twist using the core's own orientation cocycles). It agrees with `solvePhases` rejecting the shadow.
+- Two parity primitives, both derived and verified against real move tables:
+  - odd wing parity: one slice quarter turn + center re-solve + re-pairing;
+  - corner/edge perm mismatch: an even-wing dedge swap aimed by the library beam at a swapped pairing target (24 moves on 4x4).
+- 4x4 is green end to end on seeds 1-4 (`bad 0`, ~1-1.5 s each); `test/big.test.ts` covers it via `solveBig`.
+- Web `Solve` still gates 4x4+ until `solveAny` is exercised from the app; 5x5 edge endgame remains open.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

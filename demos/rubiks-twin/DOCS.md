@@ -19,15 +19,15 @@ killed after. Commit after every verified step.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
 - Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 endgame
   still misses (beam over the candidate library), 6/7 untested.
+- Reduction: 4x4 solves end to end (`solveBig` = centers + pairing + parity
+  repair + 3x3 shadow), seeds 1-4 green, ~1-1.5 s each.
 - Web app `apps/web` typechecks and builds; sizes 2/3/4/5 offered, Solve
-  enabled only for 2/3 until the big-cube solver is wired.
+  enabled only for 2/3 until `solveAny` is exercised from the app.
 
 **Resume here:**
 1. Close the 5x5 edge endgame (better beam ranking / heuristic), then 6/7.
-2. 3x3 shadow from the reduced cube + numeric OLL/PLL parity detection and
-   derived parity fixes; wire into `solveAny` for n=4+.
-3. Oracle tests (scramble -> solve -> solved) per size; extend web `SIZES`;
-   README refresh.
+2. Enable Solve for 4x4 in the web app and oracle-test `solveAny` per size.
+3. Extend web `SIZES` to 6/7 once supported; README refresh.
 
 ## Tasks
 
@@ -43,3 +43,4 @@ killed after. Commit after every verified step.
 - [ ] 5x5..7x7 edge pairing endgame
 - [ ] shadow + parity stage, `solveAny` for n=4+
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
+- [x] 2026-12-07 4x4 solves end to end (parity repair + shadow) — this commit

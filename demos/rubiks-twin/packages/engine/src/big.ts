@@ -17,6 +17,8 @@ import {
   type PiecePosN,
   type StateN,
 } from "./nxn";
+import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED, cornerOrientation, edgeOrientation, type State } from "./core";
+import { solvePhases } from "./solve";
 
 export type Seq = Move[];
 
@@ -584,6 +586,22 @@ export function aimBeam(
 // Pair every edge group: greedy over center-preserving candidates, then aimed
 // 3-cycles and a beam search for the remainder. Leaves at most a parity pair
 // for the shadow.
+// The center-preserving edge library: slices conjugated by face sequences.
+export function edgeLibrary(cube: Cube): Candidate[] {
+  const pos = edgePositions(cube.n);
+  const slices: Seq[] = [];
+  for (let face = 0; face < 6; face++) for (let depth = 2; depth < cube.n; depth++) for (const turn of [0, 1]) slices.push(sliceTurn(face, depth, turn));
+  const faces: Move[][] = [];
+  for (let face = 0; face < 6; face++) for (const turn of [0, 1]) faces.push([{ face, depth: 1, turn }]);
+  const xs: Seq[] = [...faces];
+  for (const f of faces) for (const g of faces) {
+    if (g[0].face === f[0].face) continue;
+    xs.push([...f, ...g, ...invertSeq(f)]);
+    xs.push(commutator(f, g));
+  }
+  return buildEdgeCandidates(cube, pos, slices, xs);
+}
+
 export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (msg: string) => void): Move[] {
   const n = cube.n;
   const pos = edgePositions(n);
@@ -595,26 +613,14 @@ export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (ms
     for (let i = 0; i < after.length; i++) if (after[i] === target[i]) k++;
     return k;
   };
-  const slices: Seq[] = [];
-  for (let face = 0; face < 6; face++) for (let depth = 2; depth < n; depth++) for (const turn of [0, 1]) slices.push(sliceTurn(face, depth, turn));
-  const faces: Move[][] = [];
-  for (let face = 0; face < 6; face++) for (const turn of [0, 1]) faces.push([{ face, depth: 1, turn }]);
-  const xs: Seq[] = [...faces];
-  for (const f of faces) for (const g of faces) {
-    if (g[0].face === f[0].face) continue;
-    xs.push([...f, ...g, ...invertSeq(f)]);
-    xs.push(commutator(f, g));
-  }
-  const cands = buildEdgeCandidates(cube, pos, slices, xs);
+  const cands = edgeLibrary(cube);
   const good = (label: number, i: number): boolean => label === target[i];
   const g = greedy(labels, cands, { score, good, partial: true });
   let seq: Seq = g.seq;
   let cur = g.labels;
   if (log) log(`edges greedy ${score(cur)}/${pos.length} cands ${cands.length}`);
   if (score(cur) < pos.length) {
-    // Aim every library move with a setup and let the closure search close.
-    const setups: Seq[] = faces.map((f) => f as Seq);
-    for (const f of faces) for (const g of faces) setups.push([...f, ...g]);
+    // Aim every library move and let the closure search close.
     const close = aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8);
     if (close) {
       seq = [...seq, ...close.seq];
@@ -624,4 +630,127 @@ export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (ms
   }
   if (score(cur) < pos.length && !partial) throw new Error(`edges stuck at ${score(cur)}/${pos.length}`);
   return seq;
+}
+
+// ---- 3x3 shadow -----------------------------------------------------------
+
+// The 3x3 shadow of a reduced NxN cube: sample each outer facelet at the
+// outermost position (corners are exact pieces, edge rows read one wing of a
+// paired dedge). A reduced cube is solved iff its shadow is.
+export function shadowOf(state: StateN, n: number): State {
+  const out = new Uint8Array(54);
+  const mid = Math.floor(n / 2);
+  for (let f = 0; f < 6; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const R = r === 0 ? 0 : r === 1 ? mid : n - 1;
+    const C = c === 0 ? 0 : c === 1 ? mid : n - 1;
+    out[f * 9 + r * 3 + c] = state[f * n * n + R * n + C];
+  }
+  return out;
+}
+
+// Parity defects of the shadow as a 3x3 state, as a bitmask: 1 = corner/edge
+// permutation parity differs, 2 = odd edge flip, 4 = corner twist not mod 3.
+export function shadowParity(shadow: State): number {
+  const cornerId = new Map<string, number>();
+  CORNER_POSITIONS.forEach((p, i) => cornerId.set([...p.facelets].map((fl) => SOLVED[fl]).sort((a, b) => a - b).join(","), i));
+  const edgeId = new Map<string, number>();
+  EDGE_POSITIONS.forEach((p, i) => edgeId.set([...p.facelets].map((fl) => SOLVED[fl]).sort((a, b) => a - b).join(","), i));
+  const permParity = (perm: number[]): number => {
+    const seen = new Uint8Array(perm.length);
+    let odd = 0;
+    for (let i = 0; i < perm.length; i++) {
+      if (seen[i]) continue;
+      let len = 0;
+      for (let j = i; !seen[j]; j = perm[j]) {
+        seen[j] = 1;
+        len++;
+      }
+      if (len % 2 === 0) odd ^= 1;
+    }
+    return odd;
+  };
+  const cp: number[] = [], ep: number[] = [];
+  let flip = 0, twist = 0;
+  CORNER_POSITIONS.forEach((p) => {
+    const colors = [...p.facelets].map((fl) => shadow[fl]);
+    cp.push(cornerId.get([...colors].sort((a, b) => a - b).join(",")) ?? 99);
+    // The core orientation cocycles are the proven ones (the 3x3 solver's own
+    // conventions), so the shadow check agrees with what solvePhases rejects.
+    twist += cornerOrientation(shadow, p);
+  });
+  EDGE_POSITIONS.forEach((p) => {
+    const colors = [...p.facelets].map((fl) => shadow[fl]);
+    ep.push(edgeId.get([...colors].sort((a, b) => a - b).join(",")) ?? 99);
+    flip ^= edgeOrientation(shadow, p);
+  });
+  let out = 0;
+  if (permParity(cp) !== permParity(ep)) out |= 1;
+  if (flip) out |= 2;
+  if (twist % 3 !== 0) out |= 4;
+  return out;
+}
+
+// Even-parity dedge swap: aim the center-preserving library at a pairing
+// target with two dedge groups exchanged. Library moves are even on every
+// edge orbit, so this can toggle the shadow's corner/edge permutation parity
+// without touching wing parity.
+function dedgeSwap(cube: Cube, state: StateN, log?: (msg: string) => void): Move[] {
+  const pos = edgePositions(cube.n);
+  const labels = pairLabels(state, pos);
+  const target = pairTargets(state, pos, cube.n);
+  const groups = [...new Set(target)];
+  const swapped = target.slice();
+  const [a, b] = [groups[0], groups[1]];
+  for (let i = 0; i < swapped.length; i++) {
+    if (swapped[i] === a) swapped[i] = b;
+    else if (swapped[i] === b) swapped[i] = a;
+  }
+  const close = aimBeam(labels, swapped, edgeLibrary(cube), 2600, 10);
+  if (!close) throw new Error("dedge swap not found");
+  if (log) log(`dedge swap ${close.seq.length} moves`);
+  return close.seq;
+}
+
+// Full reduction solve for NxN: centers, edge pairing, then the 3x3 shadow.
+// A reduced cube whose shadow is a legal 3x3 state is solved by outer turns
+// only, so the shadow's solution lifts back without disturbing anything deep.
+export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void): Move[] {
+  const n = cube.n;
+  let s = state;
+  const out: Seq = [];
+  const push = (moves: Seq): void => {
+    s = cube.applyAll(s, moves);
+    out.push(...moves);
+  };
+  push(solveCenters(cube, s, false, log));
+  push(solveEdges(cube, s, false, log));
+
+  // Even cubes can reduce into a shadow with OLL/PLL parity. Two primitives:
+  // - bit 2 (flipped dedge): one slice quarter turn is odd on every edge
+  //   orbit, then a center re-solve and re-pairing restore everything else.
+  // - bit 1 (corner/edge perm mismatch): needs an EVEN wing move that swaps
+  //   two dedges -- the library conjugates are even per orbit, so a beam aims
+  //   them at the swapped pairing target.
+  for (let round = 0; round < 4; round++) {
+    const bad = shadowParity(shadowOf(s, n));
+    if (bad === 0) break;
+    if (log) log(`shadow parity ${bad} round ${round}`);
+    if (bad & 2) {
+      push(sliceTurn(1, 2, 0));
+      push(solveCenters(cube, s, false, log));
+      push(solveEdges(cube, s, false, log));
+    } else {
+      push(dedgeSwap(cube, s, log));
+      push(solveCenters(cube, s, false, log));
+    }
+  }
+  const bad = shadowParity(shadowOf(s, n));
+  if (bad !== 0) throw new Error(`shadow parity persists (${bad})`);
+
+  for (const phase of solvePhases(shadowOf(s, n))) {
+    push(phase.moves.map((code) => ({ face: Math.floor(code / 3), depth: 1, turn: code % 3 })));
+  }
+  const solved = createCube(n);
+  if (!s.every((v, i) => v === solved[i])) throw new Error("reduction left the cube unsolved");
+  return out;
 }
