@@ -19,7 +19,7 @@ import {
 } from "./nxn";
 import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED, cornerOrientation, edgeOrientation, type State } from "./core";
 import { solvePhases } from "./solve";
-import { buildWingSolver, ollParityWord, permMoves, planPairSort, planWingFix, type WingSolver } from "./wingfix";
+import { buildWingSolver, classicParityPattern, ollParityWord, permMoves, planPairSort, planWingFix, type WingSolver } from "./wingfix";
 
 export type Seq = Move[];
 
@@ -920,6 +920,29 @@ function dedgeSwap(wingSolver: WingSolver, log?: (msg: string) => void): Move[] 
   return moves;
 }
 
+// A word that toggles the shadow's edge-flip bit (OLL parity). The classic
+// pattern's effect is size-specific, so the slice depth is found by
+// measurement per size: the first d whose word leaves the shadow with the flip
+// bit set. On 6x6 that is d = 2 (shadow parity 2, centers intact); d = 1 is the
+// 4x4 word, which on 6x6 never touches the shadow and explains the old repair
+// loop's fixed point.
+const flipWords = new Map<number, Move[]>();
+
+export function shadowFlipWord(cube: Cube): Move[] {
+  const n = cube.n;
+  const cached = flipWords.get(n);
+  if (cached) return cached;
+  const solved = createCube(n);
+  for (let d = 1; d <= n - 2; d++) {
+    const word = classicParityPattern(d);
+    if (shadowParity(shadowOf(cube.applyAll(solved, word), n)) & 2) {
+      flipWords.set(n, word);
+      return word;
+    }
+  }
+  return sliceTurn(1, 2, 0);
+}
+
 // Full reduction solve for NxN: centers, edge pairing, then the 3x3 shadow.
 // A reduced cube whose shadow is a legal 3x3 state is solved by outer turns
 // only, so the shadow's solution lifts back without disturbing anything deep.
@@ -941,11 +964,11 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
   // re-reduction toggles.
   const solved = createCube(n);
   let wingSolver: WingSolver | null = null;
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 6; round++) {
     const bad = shadowParity(shadowOf(s, n));
     if (log) log(`shadow parity ${bad} round ${round}`);
     if (bad & 2) {
-      push(sliceTurn(1, 2, 0));
+      push(shadowFlipWord(cube));
       push(solveCenters(cube, s, false, log));
       push(solveEdges(cube, s, false, log));
       continue;

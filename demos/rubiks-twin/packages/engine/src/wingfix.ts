@@ -464,6 +464,25 @@ export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?:
 }
 
 /**
+ * The classic OLL-parity pattern with the r/l slices spanning the outermost d
+ * inner layers (r = wide(d+1) then outer back). Its effect is size-specific:
+ * which d actually flips a dedge depends on n, so callers pick d by measuring
+ * `shadowParity`, never by remembering an algorithm.
+ */
+export function classicParityPattern(d: number): Move[] {
+  const f = (face: number) => (turn: number): Move => ({ face, depth: 1, turn });
+  const w = (face: number) => (turn: number): Move => ({ face, depth: d + 1, turn });
+  const inv = (t: number): number => (t === 1 ? 1 : t === 0 ? 2 : 0);
+  const R = f(1), Rw = w(1), L = f(4), Lw = w(4), B = f(5), U = f(0), F = f(2);
+  const r = (t: number): Move[] => [Rw(t), R(inv(t))];
+  const l = (t: number): Move[] => [Lw(t), L(inv(t))];
+  return [
+    ...r(1), B(1), U(1), ...l(0), U(1), ...r(2), U(1), ...r(0), U(1),
+    F(1), ...r(0), F(1), ...l(2), B(1), ...r(1),
+  ];
+}
+
+/**
  * The classic OLL-parity word (`r2 B2 U2 l U2 r' U2 r U2 F2 r F2 l' B2 r2`).
  * On 7x7 it swaps two wings of orbit 0 while centers and the 3x3 shadow stay
  * solved (proven in wings.test.ts) -- the one parity toggle the even 3-cycle
@@ -473,16 +492,7 @@ export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?:
  * also proven in wings.test.ts).
  */
 export function ollParityWord(): Move[] {
-  const f = (face: number) => (turn: number): Move => ({ face, depth: 1, turn });
-  const w = (face: number) => (turn: number): Move => ({ face, depth: 2, turn });
-  const inv = (t: number): number => (t === 1 ? 1 : t === 0 ? 2 : 0);
-  const R = f(1), Rw = w(1), L = f(4), Lw = w(4), B = f(5), U = f(0), F = f(2);
-  const r = (t: number): Move[] => [Rw(t), R(inv(t))];
-  const l = (t: number): Move[] => [Lw(t), L(inv(t))];
-  return [
-    ...r(1), B(1), U(1), ...l(0), U(1), ...r(2), U(1), ...r(0), U(1),
-    F(1), ...r(0), F(1), ...l(2), B(1), ...r(1),
-  ];
+  return classicParityPattern(1);
 }
 
 /**

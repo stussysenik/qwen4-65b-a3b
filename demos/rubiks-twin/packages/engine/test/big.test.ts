@@ -3,7 +3,7 @@ import {
   Cube, createCube, mulberry32, solveCenters, centerPositions, edgePositions,
   type Move, type StateN,
 } from "../src";
-import { solveEdges, pairLabels, pairTargets, solveBig } from "../src/big";
+import { solveEdges, pairLabels, pairTargets, solveBig, shadowFlipWord, shadowOf, shadowParity } from "../src/big";
 
 function scramble(cube: Cube, seed: number, len: number): StateN {
   const rng = mulberry32(seed);
@@ -91,4 +91,32 @@ describe("reduction", () => {
       expect(after.every((v, i) => v === solved[i])).toBe(true);
     }, 900000);
   }
+
+  // Regression: a depth-1..3 scramble with repeated faces used to exhaust the
+  // repair rounds -- centers left the shadow with both parity bits set and the
+  // old loop always applied a layer-1 slice, whose word cannot reach the
+  // shadow's middle rows on 6x6. The loop now measures per size which classic
+  // pattern slice actually flips the shadow (shadowFlipWord) instead of
+  // trusting a remembered algorithm.
+  it("6x6 shadow-flip word toggles the flip bit", () => {
+    const cube = new Cube(6);
+    const s = cube.applyAll(createCube(6), shadowFlipWord(cube));
+    expect(shadowParity(shadowOf(s, 6)) & 2).toBe(2);
+  }, 120000);
+
+  it("solves 6x6 after a depth-1..3 scramble", () => {
+    const cube = new Cube(6);
+    const solved = createCube(6);
+    const rng = mulberry32(1);
+    let state = solved;
+    for (let k = 0; k < 40; k++) {
+      state = cube.apply(state, {
+        face: Math.floor(rng() * 6),
+        depth: 1 + Math.floor(rng() * 3),
+        turn: Math.floor(rng() * 3),
+      });
+    }
+    const after = cube.applyAll(state, solveBig(cube, state));
+    expect(after.every((v, i) => v === solved[i])).toBe(true);
+  }, 900000);
 });

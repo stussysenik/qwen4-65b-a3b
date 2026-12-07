@@ -451,3 +451,10 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Web app made phone-shaped: `100dvh` with safe-area padding, the side panel becomes the scrolling bottom half under 760px, the 2D net canvas caps at the container width (inline `max-width: 100%`, `height: auto`) instead of spilling out at 6x6/7x7, and coarse-pointer devices get 44px tap targets with wrapping size/pad rows.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- shadow parity repair on 6x6
+
+- The reduction repair loop applied a fixed layer-1 slice for the shadow flip, but on 6x6 that word leaves the shadow untouched: measured per slice depth, only d = 2 flips it (shadow parity 2, centers intact). The word is now chosen by measurement per size (`shadowFlipWord`, cached), never by remembering an algorithm, and the loop gets 6 rounds.
+- Fixed-seed regression (40 moves, depth 1..3, repeated faces) that used to throw `reduction left the cube unsolved` now converges 3 -> 1 -> 0 and solves in 73 s / 21599 moves; the old loop's fixed point is explained by the d = 1 word.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
