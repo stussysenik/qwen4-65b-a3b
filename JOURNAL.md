@@ -255,3 +255,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified by the scratch vitest run (deleted after the experiment) with the existing solved-keyed logging; no repo code changed.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - deeper orient beam measured: depth is not the limit
+
+- Ran the residual state of 5x5 seed 1 (24 facelets = 6 flipped dedges, shadow parity 0, 12/36 oriented mismatches) through the aimed beam at w300 d14, w300 d16, w200 d18 and bidir w200 d20.
+- Every one misses, each in about 1 s: more depth or width finds nothing, so the aim (exact position matches) is the bottleneck, not the search budget.
+- The residual is an even permutation and the library moves are even per orbit, so a solution exists in principle; the next lead is a search with better structure awareness (3-cycle-aware greedy descent or an exact permutation solve over library moves), not a wider beam.
+- Scratch test deleted after the run; only this record and the DOCS resume item are committed.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

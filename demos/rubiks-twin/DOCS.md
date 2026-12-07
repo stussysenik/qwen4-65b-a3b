@@ -49,6 +49,10 @@ killed after. Commit after every verified step.
    pairing reaches 36/36), so it was reverted. The residual is an EVEN
    permutation (6 transpositions of wings), so it is reachable; the gap is
    beam depth/aim for a ~15-move parity sequence, not the parity class.
+   Deeper-beam measurement 2026-12-07 (seed 1): the aimed beam misses at
+   w300 d14, w300 d16, w200 d18 and bidir w200 d20, each in ~1 s -- depth is
+   NOT the limiting factor, so the next lead is a different search strategy
+   (e.g. 3-cycle-aware greedy descent), not a wider beam.
    The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
    does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
