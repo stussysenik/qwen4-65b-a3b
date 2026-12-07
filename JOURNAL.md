@@ -237,3 +237,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - named sessions
+
+- `App.tsx`: each per-size (and per-blind) time list carries a name, edited inline and persisted in `rubiks-twin-session-names` under the same key the times use (`3`, `3:bld`).
+- The name is a label beside the list, not a restructure: existing times, the timer, averages and the JSON export/import all keep their current format.
+- The name follows the active list - switching size, toggling blind or resetting reloads it - and shows in the stats row.
+- Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

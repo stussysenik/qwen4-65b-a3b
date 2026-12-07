@@ -48,6 +48,28 @@ function loadColors(): number[] {
 const DRILL_CASES: DrillCase[] = buildDrill([...PLL_CASES, ...OLL_CASES]).cases;
 
 const DRILL_KEY = "rubiks-twin-drill";
+const NAMES_KEY = "rubiks-twin-session-names";
+
+// A session is a named per-size (and per-blind) time list; the name lives beside
+// the list under the same key, so old times and the export format stay valid.
+function loadName(n: number, blind: boolean): string {
+  try {
+    const all = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}") as Record<string, string>;
+    return all[timesKey(n, blind)] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveName(n: number, name: string, blind: boolean): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}") as Record<string, string>;
+    all[timesKey(n, blind)] = name;
+    localStorage.setItem(NAMES_KEY, JSON.stringify(all));
+  } catch {
+    // storage is a convenience, never a dependency
+  }
+}
 
 function loadDrillTimes(name: string): number[] {
   try {
@@ -199,6 +221,7 @@ export default function App() {
   const [drill, setDrill] = useState<DrillRun | null>(null);
   const [drillPick, setDrillPick] = useState(DRILL_CASES[0]?.name ?? "");
   const [colors, setColors] = useState<number[]>(() => loadColors());
+  const [sessionName, setSessionName] = useState<string>(() => loadName(3, false));
   const drillRef = useRef<DrillRun | null>(null);
   // The ref mirrors the state for the async playback loop; one setter keeps them equal.
   const setDrillRun = (d: DrillRun | null): void => {
@@ -217,6 +240,7 @@ export default function App() {
   useEffect(() => {
     blindRef.current = blind;
     setTimes(loadTimes(n, blind));
+    setSessionName(loadName(n, blind));
   }, [blind, n]);
 
   useEffect(() => {
@@ -319,6 +343,7 @@ export default function App() {
     setReplayAt(null);
     setDepth(1);
     setTimes(loadTimes(size, blindRef.current));
+    setSessionName(loadName(size, blindRef.current));
     sceneRef.current?.build(size, s);
   };
 
@@ -585,7 +610,7 @@ export default function App() {
               <span>ao50 {averageOf(times, 50) !== null ? formatMs(averageOf(times, 50)!) : "–"}</span>
               <span>ao100 {averageOf(times, 100) !== null ? formatMs(averageOf(times, 100)!) : "–"}</span>
               <span>mean {meanOf(times) !== null ? formatMs(meanOf(times)!) : "–"}</span>
-              <span>{times.length} {blind ? "BLD" : "solves"}</span>
+              <span>{sessionName ? `${sessionName} · ` : ""}{times.length} {blind ? "BLD" : "solves"}</span>
             </div>
           </div>
           <div className="row">
@@ -616,6 +641,20 @@ export default function App() {
             <button onClick={() => penalize("dnf")} disabled={!times.length}>DNF</button>
             <button onClick={() => penalize("del")} disabled={!times.length}>Del</button>
             <button onClick={() => penalize("clear")} disabled={!times.length}>Clear</button>
+          </div>
+          <div className="row">
+            <label className="speed">
+              Session
+              <input
+                className="session-input"
+                value={sessionName}
+                placeholder={`${n}x${n}${blind ? " blind" : ""}`}
+                onChange={(e) => {
+                  setSessionName(e.target.value);
+                  saveName(n, e.target.value, blind);
+                }}
+              />
+            </label>
           </div>
           <div className="row">
             <button onClick={exportTimes}>Export</button>

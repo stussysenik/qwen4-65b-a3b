@@ -285,3 +285,13 @@ aside {
   background: none;
   cursor: pointer;
 }
+
+.session-input {
+  width: 110px;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: #cfd6dd;
+  background: #171a1f;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+}
