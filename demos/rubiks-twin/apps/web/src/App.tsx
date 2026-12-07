@@ -70,8 +70,7 @@ function inverse(m: Move): Move {
   return { face: m.face, depth: m.depth, turn: m.turn === 1 ? 1 : 2 - m.turn };
 }
 
-function Clock({ startedAt, lastMs, inspectAt }: { startedAt: number | null; lastMs: number | null; inspectAt: number | null }) {
-  const [now, setNow] = useState(Date.now());
+function Clock({ startedAt, lastMs, inspectAt }: { startedAt: number | null; lastMs: number | null; inspectAt: number | null }) {  const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (startedAt === null && inspectAt === null) return;
     setNow(Date.now());
@@ -87,6 +86,27 @@ function Clock({ startedAt, lastMs, inspectAt }: { startedAt: number | null; las
   return <span className="clock">{formatMs(Math.max(0, ms))}</span>;
 }
 
+function TimesChart({ times }: { times: number[] }) {
+  const vals = times.slice(-40);
+  if (vals.length < 2) return null;
+  const good = vals.filter((t) => t >= 0);
+  if (good.length < 2) return null;
+  const max = Math.max(...good);
+  const min = Math.min(...good);
+  const w = 276, h = 44;
+  const pts = vals.map((t, i) => {
+    const x = (i / (vals.length - 1)) * w;
+    const v = t < 0 ? max : t;
+    const y = h - ((v - min) / Math.max(1, max - min)) * (h - 6) - 3;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return (
+    <svg className="chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+      <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CubeScene | null>(null);
@@ -99,6 +119,7 @@ export default function App() {
   const startedAtRef = useRef<number | null>(null);
   const inspectRef = useRef<number | null>(null);
   const penaltyRef = useRef(0);
+  const coachRef = useRef(false);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -108,6 +129,7 @@ export default function App() {
   const [speed, setSpeed] = useState(180);
   const [depth, setDepth] = useState(1);
   const [prime, setPrime] = useState(false);
+  const [coach, setCoach] = useState(false);
   const [message, setMessage] = useState("");
   const [scrambleText, setScrambleText] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -119,6 +141,10 @@ export default function App() {
   useEffect(() => {
     speedRef.current = speed;
   }, [speed]);
+
+  useEffect(() => {
+    coachRef.current = coach;
+  }, [coach]);
 
   useEffect(() => {
     const scene = new CubeScene(hostRef.current!);
@@ -142,6 +168,14 @@ export default function App() {
       setState(stateRef.current);
       if (item.undo) setHistory((h) => h.slice(0, -1));
       else setHistory((h) => [...h, item.m]);
+      if (coachRef.current && cubeRef.current.n === 3) {
+        try {
+          setSolution(solvePhases(stateRef.current).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) })));
+          setMessage("");
+        } catch (e) {
+          setMessage(e instanceof Error ? e.message : String(e));
+        }
+      }
       const solved = stateRef.current.every((v, i) => v === createCube(cubeRef.current.n)[i]);
       if (!item.auto && startedAtRef.current === null && !solved) {
         startedAtRef.current = Date.now();
@@ -367,6 +401,9 @@ export default function App() {
           <div className="row">
             <button onClick={undo} disabled={!history.length || busy}>Undo</button>
             <button onClick={stop} disabled={!busy}>Stop</button>
+            <button className={coach ? "on" : ""} onClick={() => setCoach(!coach)} disabled={n !== 3} title={n === 3 ? "" : "coach speaks the 3x3 phase solver"}>
+              Coach
+            </button>
           </div>
           <div className="row">
             <label className="speed">
@@ -411,6 +448,7 @@ export default function App() {
               ))}
             </div>
           )}
+          <TimesChart times={times} />
           {scrambleText && <p className="scramble">{scrambleText}</p>}
           {history.length > 0 && (
             <div className="row">
