@@ -110,7 +110,6 @@ export class CubeScene {
     for (let ix = 0; ix < n; ix++) {
       for (let iy = 0; iy < n; iy++) {
         for (let iz = 0; iz < n; iz++) {
-          if ((ix === 0 || ix === n - 1) && (iy === 0 || iy === n - 1) && (iz === 0 || iz === n - 1)) continue;
           if (ix > 0 && ix < n - 1 && iy > 0 && iy < n - 1 && iz > 0 && iz < n - 1) continue;
           const mats = SIDE_NORMALS.map(() => this.mat(DARK));
           const mesh = new THREE.Mesh(this.geometry, mats);
