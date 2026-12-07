@@ -9,7 +9,7 @@
 // Every table below is derived from the tetrahedron move permutations; no
 // piece fact is hand-written. The quotient size is proved by pyraminxStats.
 
-import { BIG_DEPTH, TIP_DEPTH, Tetra, tetraSolid, type TetraMove } from "./tetra";
+import { BIG_DEPTH, TIP_DEPTH, Tetra, tetraPieces, tetraSolid, type TetraMove, type TetraPiece } from "./tetra";
 
 const N = 3;
 const VERTS = 4;
@@ -45,34 +45,6 @@ function unrank(r: number, n: number): number[] {
   return p;
 }
 
-interface Sig {
-  facelets: number[];
-  moves: number[];
-}
-
-// A piece is what every generator carries together: stickers grouped by the
-// exact set of moves that move them.
-function signatures(t: Tetra): Sig[] {
-  const gens: Uint16Array[] = [];
-  for (let v = 0; v < VERTS; v++) {
-    gens.push(t.perm(v, TIP_DEPTH, 0));
-    gens.push(t.perm(v, BIG_DEPTH, 0));
-  }
-  const byKey = new Map<string, Sig>();
-  for (let i = 0; i < gens[0].length; i++) {
-    const moves: number[] = [];
-    gens.forEach((g, k) => {
-      if (g[i] !== i) moves.push(k);
-    });
-    const key = moves.join(",");
-    const sig = byKey.get(key);
-    if (sig) sig.facelets.push(i);
-    else byKey.set(key, { facelets: [i], moves });
-  }
-  for (const s of byKey.values()) s.facelets.sort((a, b) => a - b);
-  return [...byKey.values()];
-}
-
 // The one vertex a corner piece (tip or center) belongs to: the face its
 // stickers never touch.
 function vertexOf(piece: readonly number[]): number {
@@ -88,8 +60,8 @@ interface Layout {
 }
 
 function layout(t: Tetra): Layout {
-  const sigs = signatures(t);
-  const of = (s: Sig) => s.facelets;
+  const sigs = tetraPieces(t);
+  const of = (s: TetraPiece) => s.facelets;
   const edges = sigs.filter((s) => s.facelets.length === 2).map(of).sort((a, b) => a[0] - b[0]);
   const centers = sigs
     .filter((s) => s.facelets.length === 3 && s.moves.length === 1)

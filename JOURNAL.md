@@ -535,3 +535,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - The bug that cost a turn: `Tetra.apply` is `out[i] = state[p[i]]`, so stickers land at `p^-1`, not `p`. The edge target and flip tables were built with the forward map; centers twist with the forward map by derivation. The end-to-end per-move test is the gate that catches this class.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- Tetra sticker corners + one piece derivation
+
+- `tetra.ts` now owns the in-face lattice decode: `tetraFaceletCorners(i, n)` returns the sticker triangle in Euclidean units, wound outward, and `faceletWorld` reuses the same decode.
+- Proven by test: every corner lies on the face plane, the triangle centroid matches `faceletWorld/(3n)`, winding is outward, and the sticker areas of each face sum to the full face area 2*sqrt(3) for n = 2, 3, 4.
+- `tetraPieces(t)` moved the piece derivation into the solid; `pyraminx.ts` dropped its private copy (`Sig`/`signatures`) and classifies the same pieces from the one source.
+- Engine suite 18 files / 88 tests green; typecheck clean.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

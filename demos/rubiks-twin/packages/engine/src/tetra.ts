@@ -22,6 +22,34 @@ export const TETRA_VERTICES: ReadonlyArray<Vec3> = [
 export const TIP_DEPTH = 9;
 export const BIG_DEPTH = 21;
 
+export interface TetraPiece {
+  facelets: number[];
+  moves: number[]; // generator indices: 2v = tip v, 2v+1 = big v
+}
+
+// A piece is what every generator carries together: stickers grouped by the
+// exact set of moves that move them. Derived, never declared.
+export function tetraPieces(t: Tetra): TetraPiece[] {
+  const gens: Uint16Array[] = [];
+  for (let v = 0; v < 4; v++) {
+    gens.push(t.perm(v, TIP_DEPTH, 0));
+    gens.push(t.perm(v, BIG_DEPTH, 0));
+  }
+  const byKey = new Map<string, TetraPiece>();
+  for (let i = 0; i < gens[0].length; i++) {
+    const moves: number[] = [];
+    gens.forEach((g, k) => {
+      if (g[i] !== i) moves.push(k);
+    });
+    const key = moves.join(",");
+    const piece = byKey.get(key);
+    if (piece) piece.facelets.push(i);
+    else byKey.set(key, { facelets: [i], moves });
+  }
+  for (const p of byKey.values()) p.facelets.sort((a, b) => a - b);
+  return [...byKey.values()];
+}
+
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function mulMat(a: Mat3, b: Mat3): Mat3 {
@@ -58,6 +86,71 @@ const upCount = (n: number): number => (n * (n + 1)) / 2;
 const upOffset = (a: number, n: number): number => a * n - (a * (a - 1)) / 2;
 const downOffset = (a: number, n: number): number => a * (n - 1) - (a * (a - 1)) / 2;
 
+// In-face vertices of face f, ascending.
+function faceVertices(f: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < 4; k++) if (k !== f) out.push(k);
+  return out;
+}
+
+// The triangular lattice cell of a facelet: row a, column b, up (r = 1) or
+// down (r = 2) triangle, with c the remaining barycentric coordinate.
+function faceletLattice(i: number, n: number): { f: number; r: number; a: number; b: number; c: number } {
+  const f = (i / (n * n)) | 0;
+  const k = i % (n * n);
+  const ups = upCount(n);
+  let a = 0;
+  let b = 0;
+  let r: number;
+  if (k < ups) {
+    r = 1;
+    while (k >= upOffset(a + 1, n)) a++;
+    b = k - upOffset(a, n);
+  } else {
+    r = 2;
+    const kk = k - ups;
+    while (kk >= downOffset(a + 1, n)) a++;
+    b = kk - downOffset(a, n);
+  }
+  return { f, r, a, b, c: n - r - a - b };
+}
+
+// Euclidean position of a lattice point (p0, p1, p2) on face f: barycentric
+// weights over the face's three vertices, which sum to n.
+function latticePoint(f: number, p: readonly number[], n: number): Vec3 {
+  const vs = faceVertices(f);
+  const out: Vec3 = [0, 0, 0];
+  for (let t = 0; t < 3; t++) {
+    for (let d = 0; d < 3; d++) out[d] += (p[t] * TETRA_VERTICES[vs[t]][d]) / n;
+  }
+  return out;
+}
+
+// Corners of a facelet's sticker triangle in Euclidean units (tetrahedron of
+// circumradius sqrt(3)), wound counter-clockwise seen from outside.
+export function tetraFaceletCorners(i: number, n: number): Vec3[] {
+  const { f, r, a, b, c } = faceletLattice(i, n);
+  const cells =
+    r === 1
+      ? [
+          [a + 1, b, c],
+          [a, b + 1, c],
+          [a, b, c + 1],
+        ]
+      : [
+          [a + 1, b + 1, c],
+          [a + 1, b, c + 1],
+          [a, b + 1, c + 1],
+        ];
+  const pts = cells.map((p) => latticePoint(f, p, n));
+  const nrm = tetraSolid.normal(f);
+  const u: Vec3 = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]];
+  const v: Vec3 = [pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2]];
+  const cr: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  if (dot(cr, nrm) < 0) [pts[1], pts[2]] = [pts[2], pts[1]];
+  return pts;
+}
+
 class TetraSolid implements Solid {
   readonly faces = 4;
   readonly moves = 4;
@@ -75,30 +168,9 @@ class TetraSolid implements Solid {
     return (i / (n * n)) | 0;
   }
 
-  // In-face vertices of face f, ascending.
-  private faceVertices(f: number): number[] {
-    const out: number[] = [];
-    for (let k = 0; k < 4; k++) if (k !== f) out.push(k);
-    return out;
-  }
-
   faceletWorld(i: number, n: number): Vec3 {
-    const f = this.faceOfFacelet(i, n);
-    const k = i % (n * n);
-    const ups = upCount(n);
-    let a = 0, b = 0, r: number;
-    if (k < ups) {
-      r = 1;
-      while (k >= upOffset(a + 1, n)) a++;
-      b = k - upOffset(a, n);
-    } else {
-      r = 2;
-      const kk = k - ups;
-      while (kk >= downOffset(a + 1, n)) a++;
-      b = kk - downOffset(a, n);
-    }
-    const c = n - r - a - b;
-    const vs = this.faceVertices(f);
+    const { f, r, a, b, c } = faceletLattice(i, n);
+    const vs = faceVertices(f);
     const weights = [3 * a + r, 3 * b + r, 3 * c + r];
     const w: Vec3 = [0, 0, 0];
     for (let t = 0; t < 3; t++) {
@@ -121,7 +193,7 @@ class TetraSolid implements Solid {
       }
     }
     if (f < 0) throw new Error("bad tetra normal");
-    const vs = this.faceVertices(f);
+    const vs = faceVertices(f);
     // w = sum weights[k] * V[k] over all four, so V. w = 4 weight - 3n.
     const weights = vs.map((v) => (dot(TETRA_VERTICES[v], w) + 3 * n) / 4);
     const r = ((weights[0] % 3) + 3) % 3;

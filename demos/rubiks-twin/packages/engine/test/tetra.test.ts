@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compose } from "../src/nxn";
-import { BIG_DEPTH, TIP_DEPTH, Tetra, tetraSolid } from "../src/tetra";
+import { BIG_DEPTH, TETRA_VERTICES, TIP_DEPTH, Tetra, tetraFaceletCorners, tetraSolid } from "../src/tetra";
 
 const N = 3;
 
@@ -70,6 +70,35 @@ describe("tetrahedron geometry", () => {
       }
     });
   }
+
+  it("facelet corners tile each face exactly", () => {
+    const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for (const n of [2, 3, 4]) {
+      const area = [0, 0, 0, 0];
+      for (let i = 0; i < 4 * n * n; i++) {
+        const f = tetraSolid.faceOfFacelet(i, n);
+        const nrm = tetraSolid.normal(f);
+        const pts = tetraFaceletCorners(i, n);
+        expect(pts.length).toBe(3);
+        // Every corner lies on the face plane: V_f . x = -1.
+        for (const p of pts) expect(dot(TETRA_VERTICES[f], p)).toBeCloseTo(-1, 10);
+        // Centroid of the corners = the Euclidean facelet centroid: the
+        // integer world vector is 3n times the Euclidean point.
+        const w = tetraSolid.faceletWorld(i, n);
+        for (let d = 0; d < 3; d++) {
+          expect((pts[0][d] + pts[1][d] + pts[2][d]) / 3).toBeCloseTo(w[d] / (3 * n), 10);
+        }
+        // Outward winding.
+        const u = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]];
+        const v = [pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2]];
+        const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        expect(dot(cr, nrm)).toBeGreaterThan(0);
+        area[f] += Math.hypot(cr[0], cr[1], cr[2]) / 2;
+      }
+      // The stickers tile the whole face: equilateral side 2*sqrt(2), area 2*sqrt(3).
+      for (const a of area) expect(a).toBeCloseTo(2 * Math.sqrt(3), 10);
+    }
+  });
 
   it("each vertex turn is a bijection of order three", () => {
     const t = new Tetra(N);
