@@ -13,22 +13,22 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `009c446` + this entry):**
+**State as of 2026-12-07 (tip `1bbf296` + this entry):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
-- Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 pairs on
-  seeds 1-3 (bidirectional beam + odd-class escape); 6x6 pairs 48/48 in
-  ~25 s on seed 1; 7x7 pairs but then centers can stall (see Resume).
+- Edge pairing: the exact wing pair-sort (`planPairSort`, per-orbit A24
+  realization) pairs every edge on 4x4..7x7 in 4-5 s each; the beam path stays
+  as the 4x4/5x5 fast path (`pairing.test.ts`).
 - Reduction: 4x4, 5x5 and 6x6 solve end to end (`solveBig` = centers +
   pairing + parity repair + 3x3 shadow). n>=5 runs `wingfix.ts`: the wing
-  permutation is read from colors in an even gauge, realized as 3-cycles,
-  then leftover within-dedge swaps; an odd residual takes one slice turn +
-  re-pair. An inner slice is odd on wings, an outer turn even (measured per
-  depth), which is why the odd case needs the slice. 4x4 seeds 1-4
-  ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 36 s (~23k moves).
+  permutation is read from colors in an even gauge and realized as 3-cycles
+  from a per-orbit conjugator table; leftover within-dedge swaps are realized
+  per orbit, and the shadow's corner/edge parity is fixed by an exact
+  two-dedge block swap (`permMoves`, even per orbit). 4x4 seeds 1-4
+  ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 ~80 s (~23k moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
-  enabled for 2..6, disabled with a reason for 7 (centers stall). Big-cube
+  enabled for 2..6, disabled with a reason for 7 (wing parity, see Resume). Big-cube
   solving runs in a Web Worker (`solver.worker.ts`) so the UI stays live;
   solutions over 300 moves are applied instantly instead of animated, and
   the move list renders at most 120 chips per group.
@@ -48,25 +48,20 @@ killed after. Commit after every verified step.
   mix into the session list.
 
 **Resume here:**
-1. 5x5/6x6 wing correction: DONE (`wingfix.ts`, `229fc72` + this commit).
-   Read the perm from colors in an even gauge, realize 3-cycles through a
-   cached conjugator table, then swap the two wrong slots of each leftover
-   dedge (an even set). An odd residual returns null and `solveBig` does
-   one slice turn + re-reduction. Word encoding is radix `gens.length + 1`
-   (per-solver), the table fill iterates to depth 4 for 6x6+.
-   Move count is the weak spot: each 3-cycle is a conjugated library word,
-   so 6x6 solutions run ~23k moves. Fewer/shorter generators or smarter
-   3-cycle decomposition is the lead.
-2. 7x7: centers stall at 113/150 on a 50-move scramble (seed 1), so 7x7 does
-   not reach reduction yet. The centers endgame needs an escape like the
-   edges' odd-class turn, or a longer endgame search. 6x6/7x7 wing groups
-   hold 4 wings per dedge; `readWingPerm` + the transposition repair handle
-   that on 6x6.
+1. 7x7 solve: centers, exact pairing and the shadow all succeed, but the
+   final wing repair is always odd. After the shadow solve the within-dedge
+   residual has odd parity on an orbit, and every library move is even per
+   orbit, so no pure wing word can fix it. One slice turn toggles parity, but
+   the re-reduction's center slices randomize it back (4/4 rounds odd on seed
+   1). Needed: one OLL-parity-style word -- odd on a wing orbit, color-neutral
+   on centers, identity on the shadow. Measured: face turns are even per
+   orbit, wide-2 turns odd on orbit 0, and all center-preserving library
+   generators are even. Until then the web Solve gate stays at n <= 6.
+2. Move count is the other weak spot: each 3-cycle is a conjugated library
+   word, so 6x6 solutions run ~23k moves. Fewer/shorter generators or a
+   smarter 3-cycle decomposition is the lead.
 3. README refresh; owner yes before any push/deploy.
-4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
-5. Feature queue (no dependence on 5x5+ solving): the OLL set is complete,
-   all 57 cases gate-verified; a full F2L/2-look trainer is the natural next
-   trainer step.
+4. Feature queue: a full F2L/2-look trainer is the natural next trainer step.
 
 ## Tasks
 
@@ -85,7 +80,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 OLL set complete, 57/57 verified — `2127b07`
 - [x] 2026-12-07 custom color scheme (3D + net share one palette, persisted)
 - [x] 2026-12-07 named sessions (name per size/blind list, own store, export unchanged)
-- [ ] 5x5..7x7 edge pairing endgame
+- [x] 5x5..7x7 edge pairing endgame (superseded by the exact pair-sort)
 - [ ] shadow + parity stage, `solveAny` for n=4+
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
 - [x] 2026-12-07 4x4 solves end to end (parity repair + shadow) — this commit
@@ -102,5 +97,8 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 deeper stats (ao50/ao100/mean) + export/import — `d88dddf`
 - [x] 2026-12-07 5x5 wing-flip repair, supersedes the parked item — `229fc72`
 - [x] 2026-12-07 6x6 solves end to end (wing fix generalized, per-solver word radix) — this commit
-- [ ] 2026-12-07 7x7 centers endgame (stuck at 113/150 on a 50-move scramble)
+- [x] 2026-12-07 7x7 centers endgame (stuck at 113/150 on a 50-move scramble) — `ebc5051`
 - [ ] 2026-12-07 shorten big-cube solutions (~23k moves on 6x6)
+- [x] 2026-12-07 exact wing pair-sort, per-orbit bases: pairs 4x4..7x7 — this commit
+- [x] 2026-12-07 exact two-dedge block swap for shadow parity (replaces the beam) — this commit
+- [ ] 2026-12-07 7x7 wing parity (needs an odd, center- and shadow-neutral word)

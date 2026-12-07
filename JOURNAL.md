@@ -368,3 +368,14 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - The Drill picker renders one optgroup per subset.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- exact wing pair-sort + exact dedge swap
+
+- The wing conjugator now keeps one base per orbit (`bases` + `orbitOf`): conjugation never leaves an orbit, so realizing a 3-cycle through a base from another orbit was only accidentally right before. Table coverage went from 12144/24288 to 24288/24288 within-orbit triples on 6x6 and 7x7.
+- `planPairSort` sorts every dedge exactly by reading the wing permutation in an even gauge and realizing it as 3-cycles; `pairing.test.ts` proves it on 4x4..7x7, 3 seeds each in ~9 s. `solveEdges` falls back to it when the beam misses, and 7x7 pairs all 60 edges.
+- The shadow's corner/edge parity repair (`dedgeSwap`) is now an exact two-dedge block swap realized with `permMoves` (even per orbit) instead of a beam that could miss its target -- it missed on 6x6 after the pairing change and the beam-based version threw `dedge swap not found`.
+- `planWingFix` keeps the color-matching identity: an exact ordered-face identity is provably impossible in the facelet model (48 wing slots collapse to 12 unique ordered face pairs, four per dedge), so wings are identified by colors, fixed per orbit, and an odd residual re-reduces.
+- Known gap: 7x7 end-to-end still fails. Face quarter turns are even per wing orbit but wide-2 turns are odd on orbit 0 (measured), and every center-preserving library generator is even -- so an odd residual can only be toggled by a slice, and the re-reduction's center slices randomize it back (4/4 rounds odd). Needs one OLL-parity-style word. Web Solve stays gated at n <= 6.
+- Suite: 56/56 engine tests pass (~133 s); web build green.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

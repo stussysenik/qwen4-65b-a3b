@@ -19,7 +19,7 @@ import {
 } from "./nxn";
 import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED, cornerOrientation, edgeOrientation, type State } from "./core";
 import { solvePhases } from "./solve";
-import { buildWingSolver, planWingFix, type WingSolver } from "./wingfix";
+import { buildWingSolver, permMoves, planPairSort, planWingFix, type WingSolver } from "./wingfix";
 
 export type Seq = Move[];
 
@@ -587,6 +587,7 @@ export function aimBeam(
   aimed: Array<{ perm: Perm; seq: Seq }>,
   width: number,
   depth: number,
+  acceptBest = false,
 ): { seq: Seq; labels: Uint8Array } | null {
   const L = labels.length;
   const score = (a: Uint8Array): number => {
@@ -613,6 +614,12 @@ export function aimBeam(
     return h;
   };
   let frontier: Node[] = [{ labels, s: start, parent: null, move: -1 }];
+  let best: Node | null = null;
+  const seqOf = (node: Node): Seq => {
+    const seq: Seq = [];
+    for (let c: Node | null = node; c && c.parent; c = c.parent) seq.unshift(...aimed[c.move].seq);
+    return seq;
+  };
   for (let d = 0; d < depth; d++) {
     // Score buckets instead of a full sort: one pass, and each bucket dedupes
     // itself, so memory stays (L+1) x width no matter how wide the beam is.
@@ -633,11 +640,7 @@ export function aimBeam(
         if (bucket.seen.has(k)) continue;
         bucket.seen.add(k);
         const child: Node = { labels: after, s, parent: node, move: m };
-        if (s === L) {
-          const seq: Seq = [];
-          for (let c: Node | null = child; c && c.parent; c = c.parent) seq.unshift(...aimed[c.move].seq);
-          return { seq, labels: after };
-        }
+        if (s === L) return { seq: seqOf(child), labels: after };
         bucket.nodes.push(child);
       }
     }
@@ -648,8 +651,12 @@ export function aimBeam(
         frontier.push(node);
       }
     }
-    if (frontier.length === 0) return null;
+    if (frontier.length === 0) break;
+    if (!best || frontier[0].s > best.s) best = frontier[0];
   }
+  // No exact close: hand back the best arrangement seen so the caller can
+  // re-greedy from an improved state instead of restarting from scratch.
+  if (acceptBest && best && best.s > start) return { seq: seqOf(best), labels: best.labels };
   return null;
 }
 
@@ -774,6 +781,7 @@ export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (ms
     return k;
   };
   const cands = edgeLibrary(cube);
+  let sortSolver: WingSolver | null = null;
   const good = (label: number, i: number): boolean => label === target[i];
   let seq: Seq = [];
   let cur = labels;
@@ -792,11 +800,41 @@ export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (ms
     cur = g.labels;
     if (log) log(`edges greedy ${score(cur)}/${pos.length} cands ${cands.length}`);
     if (score(cur) === pos.length) break;
-    // Aim every library move and let the closure search close.
-    const close = aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8) ?? aimBeamBidir(cur, target, cands, 1500, n <= 4 ? 10 : 12);
+    // Aim every library move and let the closure search close. Bigger cubes
+    // have more edge slots to finish, so they need wider, deeper beams.
+    const wide = n >= 6;
+    let close = wide
+      ? null
+      : aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8) ?? aimBeamBidir(cur, target, cands, 1500, n <= 4 ? 10 : 12);
+    // An exact close is rare on the big cubes; accept the best improvement and
+    // alternate with greedy until it stops paying.
+    for (let round = 0; !close && wide && round < 4; round++) {
+      const step = aimBeam(cur, target, cands, 2500, 8, true);
+      if (!step) break;
+      seq = [...seq, ...step.seq];
+      cur = step.labels;
+      const g2 = greedy(cur, cands, { score, good, partial: true });
+      seq = [...seq, ...g2.seq];
+      cur = g2.labels;
+      if (log) log(`edges climb ${score(cur)}/${pos.length}`);
+      close = aimBeam(cur, target, cands, 2500, 8);
+    }
     if (close) {
       seq = [...seq, ...close.seq];
       cur = close.labels;
+    }
+    if (!close && wide) {
+      // Heuristic search plateaus on 7x7; sort the wings exactly instead.
+      // Pairing is the whole job of this stage: the shadow solve places the
+      // paired dedges, so a complete sort ends it.
+      sortSolver ??= buildWingSolver(cube, cands);
+      const sort = planPairSort(sortSolver, cube, cube.applyAll(state, seq));
+      if (sort) {
+        seq = [...seq, ...sort];
+        if (log) log(`edges paired exactly ${sort.length} moves`);
+        return seq;
+      }
+      if (log) log("edges sort blocked");
     }
     if (log) log(`edges beam ${close ? "hit" : "miss"} ${score(cur)}/${pos.length}`);
   }
@@ -862,25 +900,24 @@ export function shadowParity(shadow: State): number {
   return out;
 }
 
-// Even-parity dedge swap: aim the center-preserving library at a pairing
-// target with two dedge groups exchanged. Library moves are even on every
-// edge orbit, so this can toggle the shadow's corner/edge permutation parity
-// without touching wing parity.
-function dedgeSwap(cube: Cube, state: StateN, log?: (msg: string) => void): Move[] {
-  const pos = edgePositions(cube.n);
-  const labels = pairLabels(state, pos);
-  const target = pairTargets(state, pos, cube.n);
-  const groups = [...new Set(target)];
-  const swapped = target.slice();
-  const [a, b] = [groups[0], groups[1]];
-  for (let i = 0; i < swapped.length; i++) {
-    if (swapped[i] === a) swapped[i] = b;
-    else if (swapped[i] === b) swapped[i] = a;
+// Even-parity dedge swap: exchange two whole dedge groups with a pure wing
+// 3-cycle word. Each orbit gets an even number of slot transpositions, so the
+// wing permutation parity is untouched while the shadow sees one edge
+// transposition -- exactly the corner/edge parity mismatch it needs fixed.
+// The beam search that used to do this could miss the target.
+function dedgeSwap(wingSolver: WingSolver, log?: (msg: string) => void): Move[] {
+  const model = wingSolver.model;
+  const [g1, g2] = [model.dedges[0], model.dedges[1]];
+  const G = Uint8Array.from({ length: wingSolver.M }, (_, i) => i);
+  for (const slots of wingSolver.orbits) {
+    const at = new Set(slots);
+    const a = g1.filter((k) => at.has(k));
+    const b = g2.filter((k) => at.has(k));
+    for (let i = 0; i < a.length; i++) [G[a[i]], G[b[i]]] = [G[b[i]], G[a[i]]];
   }
-  const close = aimBeam(labels, swapped, edgeLibrary(cube), 2600, 10);
-  if (!close) throw new Error("dedge swap not found");
-  if (log) log(`dedge swap ${close.seq.length} moves`);
-  return close.seq;
+  const moves = permMoves(wingSolver, G);
+  if (log) log(`dedge swap ${moves.length} moves`);
+  return moves;
 }
 
 // Full reduction solve for NxN: centers, edge pairing, then the 3x3 shadow.
@@ -914,7 +951,8 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
       continue;
     }
     if (bad & 1) {
-      push(dedgeSwap(cube, s, log));
+      wingSolver ??= buildWingSolver(cube, edgeLibrary(cube));
+      push(dedgeSwap(wingSolver, log));
       push(solveCenters(cube, s, false, log));
       continue;
     }

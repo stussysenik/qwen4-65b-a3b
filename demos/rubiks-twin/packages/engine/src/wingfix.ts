@@ -107,10 +107,12 @@ export interface WingSolver {
   model: WingModel;
   gens: WingGenerator[];
   invGens: WingGenerator[];
-  /** Base 3-cycle word (generator indices, applied in order). */
-  base: number[];
-  basePoints: [number, number, number];
-  /** Conjugator table: index (x*M+y)*M+z -> encoded generator word q with q(basePoints) = (x,y,z). */
+  /** Slot orbits under the generators; every generator is even on each. */
+  orbits: number[][];
+  orbitOf: Uint8Array;
+  /** Per orbit: base 3-cycle word (generator indices, applied in order) and its points. */
+  bases: Array<{ base: number[]; points: [number, number, number] }>;
+  /** Conjugator table: index (x*M+y)*M+z -> encoded generator word q with q(base) = (x,y,z). */
   table: Float64Array;
   M: number;
   /** Radix of the table's word encoding: gens.length + 1. */
@@ -151,42 +153,72 @@ export function buildWingSolver(cube: Cube, library: ReadonlyArray<{ seq: Move[]
   const gens = [...seen.values()];
   const invGens = gens.map((g) => ({ action: inverseAction(g.action), moves: invertMoves(g.moves) }));
 
-  // A 2-generator word that is exactly one 3-cycle.
-  let base: number[] | null = null;
-  let basePoints: [number, number, number] = [0, 0, 0];
-  outer: for (let a = 0; a < gens.length; a++) {
-    for (let b = 0; b < gens.length; b++) {
-      const p = compose(gens[a].action.slot, gens[b].action.slot);
-      let start = -1;
-      let len = 0;
-      for (let i = 0; i < M; i++) {
-        if (p[i] === i) continue;
-        len++;
-        if (start < 0) start = i;
+  // Orbit decomposition: generators preserve each orbit and are even on it,
+  // so a per-orbit even permutation is the realizable target.
+  const orbitOf = new Uint8Array(M).fill(255);
+  const orbits: number[][] = [];
+  for (let s = 0; s < M; s++) {
+    if (orbitOf[s] !== 255) continue;
+    const members: number[] = [];
+    const queue = [s];
+    orbitOf[s] = orbits.length;
+    while (queue.length) {
+      const q = queue.pop()!;
+      members.push(q);
+      for (const g of gens) {
+        const t = g.action.slot[q];
+        if (orbitOf[t] === 255) {
+          orbitOf[t] = orbits.length;
+          queue.push(t);
+        }
       }
-      if (len !== 3) continue;
-      let j = start;
-      for (let t = 0; t < 3; t++) j = p[j];
-      if (j !== start) continue;
-      base = [a, b];
-      basePoints = [start, p[start], p[p[start]]];
-      break outer;
     }
+    orbits.push(members.sort((a, b) => a - b));
   }
-  if (!base) throw new Error("no 3-cycle generator word in the library");
+
+  // One 2-generator 3-cycle per orbit: conjugation never leaves an orbit, so
+  // a single base only ever covers its own.
+  const bases: Array<{ base: number[]; points: [number, number, number] }> = [];
+  for (const slots of orbits) {
+    const inOrbit = new Set(slots);
+    let found: { base: number[]; points: [number, number, number] } | null = null;
+    for (let a = 0; a < gens.length && !found; a++) {
+      for (let b = 0; b < gens.length; b++) {
+        const p = compose(gens[a].action.slot, gens[b].action.slot);
+        let start = -1;
+        let len = 0;
+        let ok = true;
+        for (let i = 0; i < M && ok; i++) {
+          if (p[i] === i) continue;
+          if (!inOrbit.has(i)) ok = false;
+          len++;
+          if (start < 0) start = i;
+        }
+        if (!ok || len !== 3) continue;
+        let j = start;
+        for (let t = 0; t < 3; t++) j = p[j];
+        if (j !== start) continue;
+        found = { base: [a, b], points: [start, p[start], p[p[start]]] };
+        break;
+      }
+    }
+    if (!found) throw new Error("no 3-cycle generator word in the library");
+    bases.push(found);
+  }
 
   // Fill every ordered triple with a conjugator q, depth 2 first, then keep
   // growing words until the table stops changing (6x6+ needs depth 3-4).
   const wordBase = gens.length + 1;
   const table = new Float64Array(M * M * M).fill(-1);
-  const [x0, y0, z0] = basePoints;
-  for (let a = 0; a < gens.length; a++) {
-    const pa = gens[a].action.slot;
-    for (let b = 0; b < gens.length; b++) {
-      const pb = gens[b].action.slot;
-      // word [a, b] acts as pa . pb
-      const idx = (pa[pb[x0]] * M + pa[pb[y0]]) * M + pa[pb[z0]];
-      if (table[idx] === -1) table[idx] = encodeWord([a, b], wordBase);
+  for (const { points: [x0, y0, z0] } of bases) {
+    for (let a = 0; a < gens.length; a++) {
+      const pa = gens[a].action.slot;
+      for (let b = 0; b < gens.length; b++) {
+        const pb = gens[b].action.slot;
+        // word [a, b] acts as pa . pb
+        const idx = (pa[pb[x0]] * M + pa[pb[y0]]) * M + pa[pb[z0]];
+        if (table[idx] === -1) table[idx] = encodeWord([a, b], wordBase);
+      }
     }
   }
   const MAX_Q = 4;
@@ -210,7 +242,7 @@ export function buildWingSolver(cube: Cube, library: ReadonlyArray<{ seq: Move[]
     }
     if (!changed) break;
   }
-  return { model, gens, invGens, base, basePoints, table, M, wordBase };
+  return { model, gens, invGens, orbits, orbitOf, bases, table, M, wordBase };
 }
 
 export interface WingStep {
@@ -228,12 +260,12 @@ export function stepMoves(solver: WingSolver, s: WingStep): Move[] {
 
 /** A generator word realizing exactly the 3-cycle (a b c): a->b->c->a. */
 export function realize(solver: WingSolver, a: number, b: number, c: number): WingStep[] {
-  const { M, table, base, wordBase } = solver;
+  const { M, table, bases, orbitOf, wordBase } = solver;
   const code = table[(a * M + b) * M + c];
   if (code === -1) throw new Error(`no conjugator for triple ${a},${b},${c}`);
   const q = decodeWord(code, wordBase);
   const out: WingStep[] = q.map((g) => ({ gen: g, inv: false }));
-  for (const g of base) out.push({ gen: g, inv: false });
+  for (const g of bases[orbitOf[a]].base) out.push({ gen: g, inv: false });
   for (let i = q.length - 1; i >= 0; i--) out.push({ gen: q[i], inv: true });
   return out;
 }
@@ -265,8 +297,11 @@ export function decompose(G: Uint8Array): Array<[number, number, number]> {
     const y = R[x];
     const z = R[y];
     if (z === x) {
+      // A 2-cycle must pair with any other moved element (u's cycle shrinks by
+      // one per round), not only with another 2-cycle -- an even permutation
+      // like (x y)(a b c d) has none.
       let u = -1;
-      for (let i = 0; i < R.length; i++) if (i !== x && i !== y && R[i] !== i && R[R[i]] === i) { u = i; break; }
+      for (let i = 0; i < R.length; i++) if (i !== x && i !== y && R[i] !== i) { u = i; break; }
       if (u < 0) throw new Error("odd permutation");
       const v = R[u];
       cycles.push([y, u, v]);
@@ -287,7 +322,16 @@ export function decompose(G: Uint8Array): Array<[number, number, number]> {
  */
 export function permMoves(solver: WingSolver, G: Uint8Array): Move[] {
   const word: WingStep[] = [];
-  for (const c of decompose(G)) word.push(...realize(solver, c[0], c[2], c[1]));
+  for (const slots of solver.orbits) {
+    const at = new Map(slots.map((s, k) => [s, k]));
+    const sub = new Uint8Array(slots.length);
+    for (let k = 0; k < slots.length; k++) {
+      const t = at.get(G[slots[k]]);
+      if (t === undefined) throw new Error("wing permutation crosses orbits");
+      sub[k] = t;
+    }
+    for (const c of decompose(sub)) word.push(...realize(solver, slots[c[0]], slots[c[2]], slots[c[1]]));
+  }
   return word.flatMap((s) => stepMoves(solver, s));
 }
 
@@ -314,13 +358,16 @@ export function parity(p: Uint8Array): 0 | 1 {
  * makes it realizable (the wing group is A24), and any mismatch left is an
  * even set of within-dedge swaps.
  */
-export function readWingPerm(s: Uint8Array, model: WingModel): Uint8Array {
+export function readWingPerm(s: Uint8Array, model: WingModel, orbits?: readonly number[][]): Uint8Array {
   const M = model.slots.length;
   const W = new Uint8Array(M).fill(255);
   const face = (f: number): number => faceOfFacelet(f, model.n);
+  // Pieces never leave their orbit, so homes and currents pair within one.
+  const orbitOf = new Uint8Array(M);
+  (orbits ?? [[...Array(M).keys()]]).forEach((slots, o) => slots.forEach((k) => (orbitOf[k] = o)));
   const keyOf = (k: number, color: (f: number) => number): string => {
     const [f0, f1] = model.facelets[k];
-    return [color(f0), color(f1)].sort((a, b) => a - b).join(",");
+    return `${orbitOf[k]}:${[color(f0), color(f1)].sort((a, b) => a - b).join(",")}`;
   };
   const group = (color: (f: number) => number): Map<string, number[]> => {
     const m = new Map<string, number[]>();
@@ -336,42 +383,62 @@ export function readWingPerm(s: Uint8Array, model: WingModel): Uint8Array {
   const nows = group((f) => s[f]);
   for (const [key, hs] of homes) {
     const ps = nows.get(key);
-    if (!ps || ps.length !== hs.length || hs.length % 2 !== 0) throw new Error(`wing colors ${key} do not pair up`);
+    if (!ps || ps.length !== hs.length) throw new Error(`wing colors ${key} do not pair up`);
     for (let i = 0; i < hs.length; i++) W[hs[i]] = ps[i];
   }
   if (W.some((v) => v === 255)) throw new Error("wing permutation incomplete");
-  if (parity(W) === 1) {
-    const [a, b] = model.dedges[0];
-    [W[a], W[b]] = [W[b], W[a]];
+  // Even gauge per orbit: swap two slots of one dedge (same orbit, same
+  // colors) until each orbit's restriction is even.
+  for (const slots of orbits ?? [[...Array(M).keys()]]) {
+    const at = new Map(slots.map((k, i) => [k, i]));
+    const sub = new Uint8Array(slots.length);
+    slots.forEach((k, i) => (sub[i] = at.get(W[k])!));
+    if (parity(sub) === 0) continue;
+    const dedge = model.dedges.find((g) => g.filter((k) => at.has(k)).length >= 2);
+    if (!dedge) throw new Error("no dedge to gauge the wing parity");
+    const pair = dedge.filter((k) => at.has(k)).slice(0, 2);
+    [W[pair[0]], W[pair[1]]] = [W[pair[1]], W[pair[0]]];
   }
   return W;
 }
 
 /**
- * Moves that bring every wing home: the even-gauge permutation, then a
+ * Moves that bring every wing home: the even-gauge color permutation, then a
  * transposition inside each dedge still showing wrong colors. Null when the
- * residual is not an even set of transpositions -- only an inner slice turn
- * can change the wing parity, and the caller re-reduces instead.
+ * residual is not an even set of transpositions per orbit -- only a slice can
+ * change the wing parity, and the caller re-reduces instead.
  */
-export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array): Move[] | null {
+export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array, log?: (msg: string) => void): Move[] | null {
   const model = solver.model;
   const face = (f: number): number => faceOfFacelet(f, model.n);
   const isWrong = (st: Uint8Array, k: number): boolean => {
     const [f0, f1] = model.facelets[k];
     return st[f0] !== face(f0) || st[f1] !== face(f1);
   };
-  const moves = permMoves(solver, readWingPerm(s, model));
+  const moves = permMoves(solver, readWingPerm(s, model, solver.orbits));
   const t = cube.applyAll(s, moves);
   const G = Uint8Array.from({ length: solver.M }, (_, i) => i);
-  let odd = 0;
+  // Pair the wrong slots of each dedge within one orbit (a transposition
+  // across orbits is not even per orbit), then require every orbit's total to
+  // be even so it is realizable as a whole.
+  const pending: number[][] = solver.orbits.map(() => []);
   for (const g of model.dedges) {
     const bad = g.filter((k) => isWrong(t, k));
-    if (bad.length === 0) continue;
-    if (bad.length !== 2) return null;
-    [G[bad[0]], G[bad[1]]] = [G[bad[1]], G[bad[0]]];
-    odd ^= 1;
+    for (let o = 0; o < solver.orbits.length; o++) {
+      const at = new Set(solver.orbits[o]);
+      const bs = bad.filter((k) => at.has(k));
+      if (bs.length % 2) return null;
+      pending[o].push(...bs);
+    }
   }
-  if (odd) return null;
+  for (let o = 0; o < pending.length; o++) {
+    const bs = pending[o];
+    if (bs.length % 2) {
+      if (log) log(`wing fix odd on orbit ${o}`);
+      return null;
+    }
+    for (let i = 0; i < bs.length; i += 2) [G[bs[i]], G[bs[i + 1]]] = [G[bs[i + 1]], G[bs[i]]];
+  }
   const fix = permMoves(solver, G);
   const u = cube.applyAll(t, fix);
   if (model.slots.some((_, k) => isWrong(u, k))) return null;
@@ -390,4 +457,45 @@ export function dedgeSwapMoves(solver: WingSolver, dedges: readonly number[]): M
     [G[a], G[b]] = [G[b], G[a]];
   }
   return permMoves(solver, G);
+}
+
+/**
+ * Sort every wing into its dedge group (pairing as an exact permutation
+ * problem): assign each dedge's own wings to its slots, orbit by orbit, and
+ * realize that block permutation. Null when an orbit needs an odd block
+ * permutation and no within-dedge swap can repair it.
+ */
+export function planPairSort(solver: WingSolver, cube: Cube, s: Uint8Array): Move[] | null {
+  const model = solver.model;
+  const W = readWingPerm(s, model, solver.orbits);
+  const A = new Uint8Array(solver.M);
+  for (const g of model.dedges) {
+    for (const slots of solver.orbits) {
+      const inOrbit = new Set(slots);
+      const here = g.filter((k) => inOrbit.has(k));
+      const wings = g.map((h) => W[h]).filter((w) => inOrbit.has(w)).sort((a, b) => a - b);
+      if (here.length !== wings.length) return null;
+      here.forEach((slot, k) => (A[slot] = wings[k]));
+    }
+  }
+  // Each orbit's block permutation must be even; a swap inside one dedge
+  // keeps the grouping and flips exactly that orbit's parity.
+  for (const slots of solver.orbits) {
+    const at = new Map(slots.map((k, i) => [k, i]));
+    const sub = new Uint8Array(slots.length);
+    slots.forEach((k, i) => (sub[i] = at.get(A[k])!));
+    if (parity(sub) === 0) continue;
+    const dedge = model.dedges.find((g) => g.filter((k) => at.has(k)).length >= 2);
+    if (!dedge) return null;
+    const pair = dedge.filter((k) => at.has(k)).slice(0, 2);
+    [A[pair[0]], A[pair[1]]] = [A[pair[1]], A[pair[0]]];
+  }
+  const moves = permMoves(solver, A);
+  // Verify the dedges really are color-consistent before handing them back.
+  const t = cube.applyAll(s, moves);
+  for (const g of model.dedges) {
+    const keys = new Set(g.map((k) => [t[model.facelets[k][0]], t[model.facelets[k][1]]].sort((a, b) => a - b).join(",")));
+    if (keys.size !== 1) return null;
+  }
+  return moves;
 }
