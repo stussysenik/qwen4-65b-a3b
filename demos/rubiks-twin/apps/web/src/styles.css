@@ -79,9 +79,24 @@ main {
 }
 
 .viewport {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+/* Solid cover, not a blur: a blindfolded solve must hide every pixel. */
+.blind-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .viewport canvas {

@@ -24,29 +24,33 @@ interface Queued {
 
 const TIMES_KEY = "rubiks-twin-times";
 
-function loadTimes(n: number): number[] {
+// Blind solves keep their own list: mixing them into sighted averages would lie.
+const timesKey = (n: number, blind: boolean): string => (blind ? `${n}:bld` : String(n));
+
+function loadTimes(n: number, blind = false): number[] {
   try {
     const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
-    return all[n] ?? [];
+    return all[timesKey(n, blind)] ?? [];
   } catch {
     return [];
   }
 }
 
-function saveTime(n: number, ms: number): void {
+function saveTime(n: number, ms: number, blind = false): void {
   try {
     const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
-    all[n] = [...(all[n] ?? []), ms];
+    const k = timesKey(n, blind);
+    all[k] = [...(all[k] ?? []), ms];
     localStorage.setItem(TIMES_KEY, JSON.stringify(all));
   } catch {
     // storage is a convenience, never a dependency
   }
 }
 
-function saveTimes(n: number, times: number[]): void {
+function saveTimes(n: number, times: number[], blind = false): void {
   try {
     const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
-    all[n] = times;
+    all[timesKey(n, blind)] = times;
     localStorage.setItem(TIMES_KEY, JSON.stringify(all));
   } catch {
     // storage is a convenience, never a dependency
@@ -120,6 +124,7 @@ export default function App() {
   const inspectRef = useRef<number | null>(null);
   const penaltyRef = useRef(0);
   const coachRef = useRef(false);
+  const blindRef = useRef(false);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -130,6 +135,7 @@ export default function App() {
   const [depth, setDepth] = useState(1);
   const [prime, setPrime] = useState(false);
   const [coach, setCoach] = useState(false);
+  const [blind, setBlind] = useState(false);
   const [message, setMessage] = useState("");
   const [scrambleText, setScrambleText] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -145,6 +151,11 @@ export default function App() {
   useEffect(() => {
     coachRef.current = coach;
   }, [coach]);
+
+  useEffect(() => {
+    blindRef.current = blind;
+    setTimes(loadTimes(n, blind));
+  }, [blind, n]);
 
   useEffect(() => {
     const scene = new CubeScene(hostRef.current!);
@@ -194,7 +205,7 @@ export default function App() {
         penaltyRef.current = 0;
         setStartedAt(null);
         setLastMs(rec);
-        saveTime(cubeRef.current.n, rec);
+        saveTime(cubeRef.current.n, rec, blindRef.current);
         setTimes((t) => [...t, rec]);
       }
     }
@@ -236,7 +247,7 @@ export default function App() {
     setInspectAt(null);
     setReplayAt(null);
     setDepth(1);
-    setTimes(loadTimes(size));
+    setTimes(loadTimes(size, blindRef.current));
     sceneRef.current?.build(size, s);
   };
 
@@ -327,7 +338,7 @@ export default function App() {
 
   const penalize = (kind: "+2" | "dnf" | "del" | "clear"): void => {
     if (kind === "clear") {
-      saveTimes(n, []);
+      saveTimes(n, [], blindRef.current);
       setTimes([]);
       return;
     }
@@ -337,7 +348,7 @@ export default function App() {
     if (kind === "del") next = times.slice(0, -1);
     else if (kind === "dnf") next = [...times.slice(0, -1), -1];
     else next = [...times.slice(0, -1), last < 0 ? last : last + 2000];
-    saveTimes(n, next);
+    saveTimes(n, next, blindRef.current);
     setTimes(next);
   };
 
@@ -373,6 +384,7 @@ export default function App() {
 
   const busy = queued.length > 0;
   const solvable = n === 2 || n === 3 || n === 4;
+  const blindfolded = blind && startedAt !== null;
 
   return (
     <div className="app">
@@ -388,7 +400,9 @@ export default function App() {
       </header>
 
       <main>
-        <div ref={hostRef} className="viewport" />
+        <div ref={hostRef} className="viewport">
+          {blindfolded && <div className="blind-cover">blindfolded</div>}
+        </div>
 
         <aside>
           <div className="row">
@@ -403,6 +417,9 @@ export default function App() {
             <button onClick={stop} disabled={!busy}>Stop</button>
             <button className={coach ? "on" : ""} onClick={() => setCoach(!coach)} disabled={n !== 3} title={n === 3 ? "" : "coach speaks the 3x3 phase solver"}>
               Coach
+            </button>
+            <button className={blind ? "on" : ""} onClick={() => setBlind(!blind)} title="hide the cube while the clock runs; separate blind time list">
+              Blind
             </button>
           </div>
           <div className="row">
@@ -432,7 +449,7 @@ export default function App() {
               <span>best {times.some((t) => t >= 0) ? formatMs(Math.min(...times.filter((t) => t >= 0))) : "–"}</span>
               <span>ao5 {averageOf(times, 5) !== null ? formatMs(averageOf(times, 5)!) : "–"}</span>
               <span>ao12 {averageOf(times, 12) !== null ? formatMs(averageOf(times, 12)!) : "–"}</span>
-              <span>{times.length} solves</span>
+              <span>{times.length} {blind ? "BLD" : "solves"}</span>
             </div>
           </div>
           <div className="row">
@@ -462,7 +479,7 @@ export default function App() {
           )}
           {message && <p className="message">{message}</p>}
 
-          <Net state={viewed} n={n} />
+          {!blindfolded && <Net state={viewed} n={n} />}
 
           <section className="moves">
             {solution ? (

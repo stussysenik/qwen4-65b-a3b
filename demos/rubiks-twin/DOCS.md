@@ -66,3 +66,4 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 all sizes 2..7 playable in the web app — `aff3755`
 - [x] 2026-12-07 replay scrubber (view-only state reconstruction) — `046eeda`
 - [x] 2026-12-07 coach mode (live 3x3 phase hints) + times chart — `7081b39`
+- [x] 2026-12-07 blindfold mode (covered view, separate BLD times) — this commit

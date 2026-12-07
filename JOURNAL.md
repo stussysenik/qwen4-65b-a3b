@@ -182,3 +182,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 16 scratch tests moved out of the repo to `$TMPDIR/opencode/rubiks-parity-scratch/`; the orbit instrument stays as an asserting test (`orbit-debug.test.ts`).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — blindfold mode in the web app
+
+- A Blind toggle hides the 3D view and the 2D net with a solid cover while the clock runs (from the first move until solved); inspection/memo stays visible, matching WCA BLD.
+- Blind times live in their own list per size (`<n>:bld`), so blind solves never pollute sighted best/ao5/ao12; the stats row marks the list as BLD.
+- Verified with `tsc --noEmit` and a production `vite build`.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
