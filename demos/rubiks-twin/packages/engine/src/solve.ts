@@ -13,7 +13,7 @@
 
 import {
   type State, type MoveCode, U, R, F, D, L, B,
-  SOLVED, applyMove, isSolved,
+  SOLVED, applyMove, applyMoves, isSolved, FACE_NAMES, FACE_NORMALS, invertMove,
   EDGE_POSITIONS, CORNER_POSITIONS, cornerOrientation, edgeOrientation,
   type EdgePos, type CornerPos,
 } from "./core";
@@ -59,34 +59,146 @@ export function findCorner(state: State, a: number, b: number, c: number): { pos
   return null;
 }
 
-// --- generic bounded BFS over full states, deduped by a macro key ----------
+// --- exact piece-transition tables, derived from the real move perms ------
 //
-// The macro key must lump states that have identical futures for the phase
-// goal. Piece trajectories are independent of the other cubies, so a key over
-// the phase's own cubies is a valid lumping.
+// A move acts on a piece as (destination position, orientation delta): edges
+// flip XOR, corners twist add mod 3. Derived once from PERMS + geometry, so
+// solver searches can never drift from the cube the 3D scene renders.
 
-export interface BfsResult { moves: MoveCode[]; }
+const CORNER_INDEX: Record<string, number> = Object.fromEntries(
+  CORNER_POSITIONS.map((c, i) => [c.name, i]),
+);
 
-function bfs(
+interface PieceMove { dest: Uint8Array; delta: Uint8Array; }
+
+const EDGE_MOVES: PieceMove[] = [];
+const CORNER_MOVES: PieceMove[] = [];
+
+for (let m = 0; m < 18; m++) {
+  const ns = applyMove(SOLVED, m);
+  const ed = new Uint8Array(12);
+  const ef = new Uint8Array(12);
+  EDGE_POSITIONS.forEach((e, i) => {
+    const loc = findEdge(ns, SOLVED[e.facelets[0]], SOLVED[e.facelets[1]])!;
+    ed[i] = EDGE_INDEX[loc.pos.name];
+    ef[i] = loc.orient;
+  });
+  EDGE_MOVES.push({ dest: ed, delta: ef });
+  const cd = new Uint8Array(8);
+  const ct = new Uint8Array(8);
+  CORNER_POSITIONS.forEach((c, i) => {
+    const loc = findCorner(ns, SOLVED[c.facelets[0]], SOLVED[c.facelets[1]], SOLVED[c.facelets[2]])!;
+    cd[i] = CORNER_INDEX[loc.pos.name];
+    ct[i] = loc.orient;
+  });
+  CORNER_MOVES.push({ dest: cd, delta: ct });
+}
+
+// --- piece-state search -----------------------------------------------------
+//
+// A search state is a packed base-32 number, 5 bits per tracked piece:
+// edge = pos*2 + orient (position 0..11, orient 0..1), corner = pos*4 +
+// orient (position 0..7, orient 0..2). 10 pieces fit exactly in 50 bits, so
+// the key is an exact double and dedup needs no strings.
+
+export interface TrackedPiece { kind: "edge" | "corner"; colors: number[]; }
+
+function readTracked(s: State, t: TrackedPiece): { pos: number; ori: number } {
+  if (t.kind === "edge") {
+    const loc = findEdge(s, t.colors[0], t.colors[1])!;
+    return { pos: EDGE_INDEX[loc.pos.name], ori: loc.orient };
+  }
+  const loc = findCorner(s, t.colors[0], t.colors[1], t.colors[2])!;
+  return { pos: CORNER_INDEX[loc.pos.name], ori: loc.orient };
+}
+
+export function keyOf(s: State, tracked: readonly TrackedPiece[]): number {
+  let k = 0;
+  let mul = 1;
+  for (let i = 0; i < tracked.length; i++) {
+    const r = readTracked(s, tracked[i]);
+    k += (tracked[i].kind === "edge" ? r.pos * 2 + r.ori : r.pos * 4 + r.ori) * mul;
+    mul *= 32;
+  }
+  return k;
+}
+
+export function moveKey(key: number, kinds: Uint8Array, m: MoveCode): number {
+  let out = 0;
+  let mul = 1;
+  for (let i = 0; i < kinds.length; i++) {
+    const v = key % 32;
+    key = (key - v) / 32;
+    let nv: number;
+    if (kinds[i] === 0) {
+      const p = v >> 1;
+      const pm = EDGE_MOVES[m];
+      nv = (pm.dest[p] << 1) | ((v & 1) ^ pm.delta[p]);
+    } else {
+      const p = v >> 2;
+      const pm = CORNER_MOVES[m];
+      nv = (pm.dest[p] << 2) | (((v & 3) + pm.delta[p]) % 3);
+    }
+    out += nv * mul;
+    mul *= 32;
+  }
+  return out;
+}
+
+function unpackKey(key: number, kinds: Uint8Array): { pos: Uint8Array; ori: Uint8Array } {
+  const n = kinds.length;
+  const pos = new Uint8Array(n);
+  const ori = new Uint8Array(n);
+  let mul = 1;
+  for (let i = 0; i < n; i++) mul *= 32; // 32^n
+  for (let i = n - 1; i >= 0; i--) {
+    mul /= 32; // 32^i
+    const v = Math.floor(key / mul) % 32;
+    if (kinds[i] === 0) {
+      pos[i] = v >> 1;
+      ori[i] = v & 1;
+    } else {
+      pos[i] = v >> 2;
+      ori[i] = v % 4;
+    }
+  }
+  return { pos, ori };
+}
+
+function pieceBfs(
   start: State,
-  goal: (s: State) => boolean,
-  key: (s: State) => string,
-  maxNodes = 250_000,
+  tracked: readonly TrackedPiece[],
+  goal: (pos: Uint8Array, ori: Uint8Array) => boolean,
+  moves: readonly MoveCode[],
+  maxNodes = 1_000_000,
 ): MoveCode[] | null {
-  if (goal(start)) return [];
-  const visited = new Set<string>([key(start)]);
-  let frontier: Array<{ s: State; path: MoveCode[] }> = [{ s: start, path: [] }];
+  const kinds = Uint8Array.from(tracked, (t) => (t.kind === "edge" ? 0 : 1));
+  const startKey = keyOf(start, tracked);
+  const startUnpacked = unpackKey(startKey, kinds);
+  if (goal(startUnpacked.pos, startUnpacked.ori)) return [];
+  const prev = new Map<number, number>([[startKey, -1]]);
+  const via = new Map<number, MoveCode>();
+  let frontier: number[] = [startKey];
   let nodes = 0;
   while (frontier.length > 0) {
-    const next: Array<{ s: State; path: MoveCode[] }> = [];
-    for (const { s, path } of frontier) {
-      for (let m = 0; m < 18; m++) {
-        const ns = applyMove(s, m);
-        if (goal(ns)) return [...path, m];
-        const k = key(ns);
-        if (visited.has(k)) continue;
-        visited.add(k);
-        next.push({ s: ns, path: [...path, m] });
+    const next: number[] = [];
+    for (const key of frontier) {
+      for (const m of moves) {
+        const nk = moveKey(key, kinds, m);
+        if (prev.has(nk)) continue;
+        prev.set(nk, key);
+        via.set(nk, m);
+        const { pos, ori } = unpackKey(nk, kinds);
+        if (goal(pos, ori)) {
+          const path: MoveCode[] = [];
+          let k = nk;
+          for (let p = prev.get(k)!; p >= 0; p = prev.get(k)!) {
+            path.push(via.get(k)!);
+            k = p;
+          }
+          return path.reverse();
+        }
+        next.push(nk);
         if (++nodes > maxNodes) return null;
       }
     }
@@ -95,47 +207,216 @@ function bfs(
   return null;
 }
 
+// Goal: each tracked piece at a target position, orientation 0.
+function atTargets(targets: readonly number[]) {
+  return (pos: Uint8Array, ori: Uint8Array): boolean => {
+    for (let i = 0; i < targets.length; i++) {
+      if (pos[i] !== targets[i] || ori[i] !== 0) return false;
+    }
+    return true;
+  };
+}
+
 // --- Phase 1: D cross -------------------------------------------------------
 //
-// The four {D,side} edges must land in DF DR DB DL, D-sticker down. None of
-// them are solved yet, so nothing has to be preserved: a plain BFS over the
-// 4-edge macro state (all 18 moves) is exact and total.
+// The cross macro space is small (~190k reachable states), so one BFS from
+// SOLVED builds an exact distance table and every later solve is a greedy
+// walk over it. The key is the exact 4-edge state: an exact lumping.
 
-const CROSS: Array<{ target: string; a: number; b: number }> = [
-  { target: "DF", a: D, b: F },
-  { target: "DR", a: D, b: R },
-  { target: "DB", a: D, b: B },
-  { target: "DL", a: D, b: L },
+const CROSS_TRACKED: TrackedPiece[] = [
+  { kind: "edge", colors: [D, F] },
+  { kind: "edge", colors: [D, R] },
+  { kind: "edge", colors: [D, B] },
+  { kind: "edge", colors: [D, L] },
 ];
+const CROSS_KINDS = Uint8Array.from(CROSS_TRACKED, () => 0);
+const CROSS_TARGETS = [8, 9, 10, 11]; // DF DR DB DL in EDGE_POSITIONS order
 
-function crossDone(s: State): boolean {
-  for (const { target } of CROSS) {
-    const e = EDGE_BY_NAME[target];
-    for (const f of e.facelets) if (s[f] !== SOLVED[f]) return false;
+let crossDist: Int8Array | null = null;
+
+function ensureCrossTable(): Int8Array {
+  if (crossDist) return crossDist;
+  const dist = new Int8Array(1 << 20).fill(-1);
+  const start = keyOf(SOLVED, CROSS_TRACKED);
+  dist[start] = 0;
+  let frontier: number[] = [start];
+  for (let d = 1; frontier.length > 0; d++) {
+    const next: number[] = [];
+    for (const key of frontier) {
+      for (let m = 0; m < 18; m++) {
+        const nk = moveKey(key, CROSS_KINDS, m);
+        if (dist[nk] >= 0) continue;
+        dist[nk] = d;
+        next.push(nk);
+      }
+    }
+    frontier = next;
+  }
+  crossDist = dist;
+  return dist;
+}
+
+export function solveCross(state: State): MoveCode[] {
+  const dist = ensureCrossTable();
+  const moves: MoveCode[] = [];
+  let key = keyOf(state, CROSS_TRACKED);
+  let d = dist[key];
+  while (d > 0) {
+    let found = false;
+    for (let m = 0; m < 18; m++) {
+      const nk = moveKey(key, CROSS_KINDS, m);
+      if (dist[nk] === d - 1) {
+        moves.push(m);
+        key = nk;
+        d--;
+        found = true;
+        break;
+      }
+    }
+    if (!found) throw new Error("cross table walk stuck");
+  }
+  return moves;
+}
+
+// --- Phase 2: D corners -----------------------------------------------------
+//
+// The canonical beginner method, which is orbit-safe by construction: pop the
+// corner out of the D layer if it is stuck there, align it above its slot with
+// U, then repeat the sexy move (r U r' U') until it drops in solved. Sexy is
+// net-identity on the cross and on every other solved D piece, so the only
+// piece it changes long-term is the target corner. Guarded: sexy has order 6,
+// so a miss within 6 applications is a bug, never a silent loop.
+
+const D_CORNER_ORDER = [
+  { pos: "DFR", front: F, right: R },
+  { pos: "DBR", front: R, right: B },
+  { pos: "DBL", front: B, right: L },
+  { pos: "DFL", front: L, right: F },
+] as const;
+
+function cornerAt(s: State, colors: number[]): { name: string; orient: number } {
+  const loc = findCorner(s, colors[0], colors[1], colors[2])!;
+  return { name: loc.pos.name, orient: loc.orient };
+}
+
+export function solveDCorners(state: State): MoveCode[] {
+  const all: MoveCode[] = [];
+  let s = state;
+  const push = (seq: MoveCode[]) => {
+    s = applyMoves(s, seq);
+    all.push(...seq);
+  };
+  for (const slot of D_CORNER_ORDER) {
+    const home = CORNER_BY_NAME[slot.pos] as CornerPos;
+    const colors = home.facelets.map((fl) => SOLVED[fl]);
+    const uName = CORNER_POSITIONS.find(
+      (c) =>
+        c.name.includes("U") &&
+        c.name.includes(FACE_NAMES[slot.front]) &&
+        c.name.includes(FACE_NAMES[slot.right]),
+    )!.name;
+    const solved = () => {
+      const at = cornerAt(s, colors);
+      return at.name === slot.pos && at.orient === 0;
+    };
+    // Phase A: lift it out of whatever D slot holds it and align it above.
+    for (let guard = 0; guard < 8 && !solved(); guard++) {
+      const at = cornerAt(s, colors);
+      if (at.name[0] === "D") {
+        const slotRight = D_CORNER_ORDER.find((d) => d.pos === at.name)!.right;
+        push([slotRight * 3, U * 3, slotRight * 3 + 2]);
+      } else if (at.name !== uName) {
+        push([U * 3]);
+      } else {
+        break;
+      }
+    }
+    // Phase B: sexy until it drops in. Sexy has order 6, so the solved state
+    // is reached within 6 applications or the method is broken.
+    const r = slot.right;
+    const sexy: MoveCode[] = [r * 3, U * 3, r * 3 + 2, U * 3 + 2];
+    for (let k = 0; k < 6 && !solved(); k++) push(sexy);
+    if (!solved()) throw new Error(`D corner ${slot.pos} unsolvable`);
+  }
+  return all;
+}
+
+// --- Phase 3: middle edges --------------------------------------------------
+//
+// Deterministic beginner insertions (the standard U-alg family). Every alg is
+// a pure F2L alg: it preserves the D layer and previously placed middle edges,
+// which the oracle test over seeded scrambles continuously proves.
+
+const SIDE_CYCLE = [F, R, B, L]; // front → right → back → left
+const rightOf = (f: number): number => SIDE_CYCLE[(SIDE_CYCLE.indexOf(f) + 1) % 4];
+const leftOf = (f: number): number => SIDE_CYCLE[(SIDE_CYCLE.indexOf(f) + 3) % 4];
+
+function insertRight(f: number, r: number): MoveCode[] {
+  return [U * 3, r * 3, U * 3 + 2, r * 3 + 2, U * 3 + 2, f * 3 + 2, U * 3, f * 3];
+}
+function insertLeft(f: number, l: number): MoveCode[] {
+  return [U * 3 + 2, l * 3 + 2, U * 3, l * 3, U * 3, f * 3, U * 3 + 2, f * 3 + 2];
+}
+
+function faceOfNormal(n: readonly [number, number, number]): number {
+  for (let f = 0; f < 6; f++) {
+    const fn = FACE_NORMALS[f];
+    if (fn[0] === n[0] && fn[1] === n[1] && fn[2] === n[2]) return f;
+  }
+  throw new Error("bad normal");
+}
+
+function isMiddlePos(e: EdgePos): boolean {
+  return e.normals.every((n) => n[1] === 0);
+}
+
+function uEdgeView(s: State, e: EdgePos): { topColor: number; sideFace: number; sideColor: number } {
+  const k = e.normals[0][1] !== 0 ? 0 : 1; // the sticker on the U face
+  return {
+    topColor: s[e.facelets[k]],
+    sideColor: s[e.facelets[1 - k]],
+    sideFace: faceOfNormal(e.normals[1 - k]),
+  };
+}
+
+function middleSolved(s: State): boolean {
+  for (const name of ["FR", "FL", "BL", "BR"]) {
+    for (const f of EDGE_BY_NAME[name].facelets) if (s[f] !== SOLVED[f]) return false;
   }
   return true;
 }
 
-function crossKey(s: State): string {
-  let k = "";
-  for (const { a, b } of CROSS) {
-    const loc = findEdge(s, a, b);
-    k += loc ? EDGE_INDEX[loc.pos.name] + ":" + loc.orient : "?;";
+export function solveMiddle(state: State): MoveCode[] {
+  const all: MoveCode[] = [];
+  let s = state;
+  // An ejection can break an earlier slot, so repeat passes until all four
+  // middle edges are home. Each pass strictly reduces stuck edges in practice;
+  // the guard turns a regression into a loud failure, never a silent loop.
+  for (let pass = 0; pass < 10 && !middleSolved(s); pass++) {
+    for (const [a, b] of [[F, R], [F, L], [B, L], [B, R]]) {
+      let loc = findEdge(s, a, b)!;
+      if (loc.pos.name === `${FACE_NAMES[a]}${FACE_NAMES[b]}` && loc.orient === 0) continue;
+      if (isMiddlePos(loc.pos)) {
+        // Eject whatever sits in that slot, then re-place later.
+        const [p, q] = loc.pos.name.split("").map((n) => FACE_NAMES.indexOf(n as never));
+        const seq = q === rightOf(p) ? insertRight(p, q) : insertLeft(p, q);
+        s = applyMoves(s, seq);
+        all.push(...seq);
+      }
+      // Rotate U until the edge's side sticker sits on its own center.
+      for (let k = 0; k < 4; k++) {
+        loc = findEdge(s, a, b)!;
+        if (uEdgeView(s, loc.pos).sideColor === uEdgeView(s, loc.pos).sideFace) break;
+        s = applyMove(s, U * 3);
+        all.push(U * 3);
+      }
+      loc = findEdge(s, a, b)!;
+      const { topColor, sideFace } = uEdgeView(s, loc.pos);
+      const seq = topColor === rightOf(sideFace) ? insertRight(sideFace, topColor) : insertLeft(sideFace, topColor);
+      s = applyMoves(s, seq);
+      all.push(...seq);
+    }
   }
-  return k;
-}
-
-export function solveCross(state: State): MoveCode[] {
-  const moves = bfs(state, crossDone, crossKey);
-  if (!moves) throw new Error("cross BFS exhausted — unreachable");
-  return moves;
-}
-
-// Remaining phases wired in follow-up commits.
-export function solve(state: State): MoveCode[] {
-  if (isSolved(state)) return [];
-  const moves = solveCross(state);
-  // TODO(phase 2+): corners, middle edges, last layer.
-  void moves;
-  throw new Error("solver phases not wired yet");
+  if (!middleSolved(s)) throw new Error("middle layer unsolved");
+  return all;
 }

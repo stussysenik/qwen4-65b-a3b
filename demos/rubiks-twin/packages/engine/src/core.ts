@@ -254,29 +254,47 @@ export function isUDColor(c: number): boolean {
   return c === U || c === D;
 }
 
-// Corner orientation: 0 if the U/D-color sticker faces a U/D face; else
-// 1 + index of that sticker's normal among side normals sorted by face index.
-// Consistent labeling is all the solver needs; BFS maps are empirical.
+// Corner orientation: a cocycle in Z3. Order the position's three facelets
+// counter-clockwise seen from outside the corner (right-hand rule about the
+// outward diagonal), then orientation = the number of +120° twists that bring
+// the piece's U/D sticker to the U/D facelet. A move rotates the piece
+// rigidly in the same global frame, so twists add mod 3 under moves
+// (proven empirically by test/debug.test.ts).
 export function cornerOrientation(state: State, corner: CornerPos): number {
-  let udNormal = -1;
-  const sides: number[] = [];
-  for (let k = 0; k < 3; k++) {
-    if (corner.normals[k][1] === 0) sides.push(k);
-    if (isUDColor(state[corner.facelets[k]])) udNormal = k;
+  const [n0, n1, n2] = corner.normals;
+  const d: readonly [number, number, number] = [
+    n0[0] + n1[0] + n2[0],
+    n0[1] + n1[1] + n2[1],
+    n0[2] + n1[2] + n2[2],
+  ];
+  const crossDot = (a: number, b: number): number => {
+    const na = corner.normals[a];
+    const nb = corner.normals[b];
+    return (
+      (na[1] * nb[2] - na[2] * nb[1]) * d[0] +
+      (na[2] * nb[0] - na[0] * nb[2]) * d[1] +
+      (na[0] * nb[1] - na[1] * nb[0]) * d[2]
+    );
+  };
+  const cyc = crossDot(0, 1) > 0 ? [0, 1, 2] : [0, 2, 1];
+  let udFacelet = -1;
+  let udSticker = -1;
+  for (let c = 0; c < 3; c++) {
+    const fi = cyc[c];
+    if (corner.normals[fi][1] !== 0) udFacelet = c;
+    if (isUDColor(state[corner.facelets[fi]])) udSticker = c;
   }
-  if (udNormal < 0) throw new Error("corner without U/D color — invalid state");
-  if (corner.normals[udNormal][1] !== 0) return 0;
-  return 1 + sides.indexOf(udNormal);
+  if (udSticker < 0) throw new Error("corner without U/D color — invalid state");
+  return (udFacelet - udSticker + 3) % 3;
 }
 
-// Edge orientation. UD-axis edges: 0 if U/D color faces U/D. Middle edges:
-// 0 if colors read along face-index-sorted normals are ascending.
+// Edge orientation. 0 = the piece's smaller color sits on facelets[0], i.e.
+// the sticker order matches the order at the piece's home position. That is
+// the cocycle definition: a move maps a position's two facelets onto another
+// position's two facelets, preserving or swapping them, so the orientation
+// delta depends only on (move, position) and XORs cleanly. "UD sticker on UD
+// face" agrees with this at U/D positions; a mixed convention does not
+// compose (proven by test/pieces.test.ts).
 export function edgeOrientation(state: State, edge: EdgePos): number {
-  if (edge.udAxis) {
-    const k = edge.udNormalIndex;
-    return isUDColor(state[edge.facelets[k]]) ? 0 : 1;
-  }
-  const a = state[edge.facelets[0]];
-  const b = state[edge.facelets[1]];
-  return a < b ? 0 : 1;
+  return state[edge.facelets[0]] < state[edge.facelets[1]] ? 0 : 1;
 }
