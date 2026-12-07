@@ -56,6 +56,12 @@ killed after. Commit after every verified step.
   stays hidden until solved, per-case times live in `rubiks-twin-drill` and
   never mix into the session list. Sets are complete: OLL 57/57, PLL 21/21,
   F2L all 41 standard cases (65 distinct drill cases).
+- Tetrahedron engine (`tetra.ts`) proven by `tetra.test.ts`: facelet/world
+  roundtrip at n=2,3,4; every turn a bijection of order 3; Pyraminx supports
+  (tip 3, big 12); pieces derived from move signatures = 14 (4 tips, 4
+  centers, 6 edges), no piece ever torn. Group orders derived from the tables:
+  edges 11,520, centers 81, tips 81 → 75,582,720 positions, matching the
+  published Pyraminx count.
 
 **Resume here:**
 1. Move count: centers are capped (`3ed9ec2`) — 19296 → 602 moves on the seed
@@ -83,6 +89,8 @@ killed after. Commit after every verified step.
    `docs/pyraminx-spec.md` (Pyraminx first; the `Solid` seam also fits Skewb
    and Megaminx, Square-1 needs its own). The `docs/` folder is new: durable
    specs live there, the board stays the ledger. Owner can veto the layout.
+   Tetra geometry is proven (`tetra.test.ts`); next is the Pyraminx solver
+   (piece model → search) and a solid-driven web scene.
 
 ## Tasks
 
@@ -131,4 +139,5 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops (superseded: per-size measured `shadowFlipWord` on the flip-bit branch, 6-round repair) — `a9fdc80`
 - [x] 2026-12-07 F2L trainer: all 41 standard cases gated (65 distinct cases; the rest of the wiki sheet's algs dedupe to existing ones) — this commit
 - [x] 2026-12-07 random-state scrambles for 2x2/3x3 (uniform legal state, solved and inverted), wired into the web Scramble button — this commit
-- [ ] 2026-12-07 next puzzle family: Pyraminx spec at `docs/pyraminx-spec.md`, then the `Solid` generalization + tetrahedron engine
+- [x] 2026-12-07 next puzzle family: Pyraminx spec at `docs/pyraminx-spec.md`, `Solid` seam, tetrahedron engine (geometry + derived piece/group proof, 75,582,720) — `fde5c51`, this commit
+- [ ] 2026-12-07 Pyraminx solver + web scene (solid-driven mesh), then Skewb on the same seam

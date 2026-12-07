@@ -515,3 +515,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Behavior preserved: full engine suite 16 files / 71 tests, exit 0.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- tetrahedron engine proven
+
+- `tetra.ts` + `tetra.test.ts`: the tetra solid is proven from its own move tables, not by hand-quoted facts.
+- Geometry: facelet/world roundtrip at n=2,3,4; every vertex turn is a bijection of order 3; Pyraminx supports are tip 3 and big 12 facelets.
+- Pieces are derived by move signature (the set of generators that carries a sticker): 14 pieces = 4 tips, 4 centers, 6 edges; no generator ever tears one.
+- Group orders are derived by BFS over abstract states, not assumed: edges 11,520 (6!/2 * 2^5), centers 3^4, tips 3^4. Product 75,582,720 matches the published Pyraminx position count.
+- Two test bugs learned in the process: same-type pieces permute, so sticker orbits are coarser than pieces (the invariant to assert is piece preservation, not orbit fullness); and `pos.map((o) => ...)` shadows the index -- `target[o]` was undefined where `target[idx]` was meant.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
