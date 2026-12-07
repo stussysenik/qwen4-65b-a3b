@@ -41,6 +41,16 @@ function saveTime(n: number, ms: number): void {
   }
 }
 
+function saveTimes(n: number, times: number[]): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
+    all[n] = times;
+    localStorage.setItem(TIMES_KEY, JSON.stringify(all));
+  } catch {
+    // storage is a convenience, never a dependency
+  }
+}
+
 function formatMs(ms: number): string {
   if (ms < 0) return "DNF";
   return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
@@ -247,6 +257,22 @@ export default function App() {
     enqueue([{ face, depth: 1, turn: prime ? 2 : 0 }]);
   };
 
+  const penalize = (kind: "+2" | "dnf" | "del" | "clear"): void => {
+    if (kind === "clear") {
+      saveTimes(n, []);
+      setTimes([]);
+      return;
+    }
+    if (times.length === 0) return;
+    const last = times[times.length - 1];
+    let next: number[];
+    if (kind === "del") next = times.slice(0, -1);
+    else if (kind === "dnf") next = [...times.slice(0, -1), -1];
+    else next = [...times.slice(0, -1), last < 0 ? last : last + 2000];
+    saveTimes(n, next);
+    setTimes(next);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === " ") {
@@ -313,6 +339,19 @@ export default function App() {
               <span>{times.length} solves</span>
             </div>
           </div>
+          <div className="row">
+            <button onClick={() => penalize("+2")} disabled={!times.length}>+2</button>
+            <button onClick={() => penalize("dnf")} disabled={!times.length}>DNF</button>
+            <button onClick={() => penalize("del")} disabled={!times.length}>Del</button>
+            <button onClick={() => penalize("clear")} disabled={!times.length}>Clear</button>
+          </div>
+          {times.length > 0 && (
+            <div className="chips">
+              {times.slice(-12).map((t, i) => (
+                <span key={i} className="chip">{formatMs(t)}</span>
+              ))}
+            </div>
+          )}
           {scrambleText && <p className="scramble">{scrambleText}</p>}
           {message && <p className="message">{message}</p>}
 
