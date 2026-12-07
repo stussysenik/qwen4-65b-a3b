@@ -6,7 +6,7 @@ import {
 import { CubeScene } from "./scene";
 import { Net } from "./Net";
 
-const SIZES = [2, 3, 4, 5];
+const SIZES = [2, 3, 4, 5, 6, 7];
 const KEY_FACES: Record<string, number> = { u: 0, r: 1, f: 2, d: 3, l: 4, b: 5 };
 // WCA-style scramble lengths; 2x2 is random-state in competition, this is long enough to mix it.
 const SCRAMBLE_LEN: Record<number, number> = { 2: 11, 3: 20, 4: 40, 5: 60, 6: 80, 7: 100 };
