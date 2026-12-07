@@ -437,3 +437,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - `Scramble` used to enqueue onto whatever position the cube was in, so the shown notation never described the result (two quick scrambles stacked invisibly). It now resets to solved first: the notation is exact and a pending queue cannot pile up.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- difficulty ladder and plan stepping
+
+- Settings presets (beginner/casual/pro/wca) persisted under `rubiks-twin-settings`: hints, WCA inspection, coach and competition mode are individual toggles on top of a preset. WCA mode disables the solver and hints; beginner mode turns on a color legend and named move hints ("front side, clockwise, outer layer").
+- Solutions are step-through now: every chip jumps to that move, `‹ ›` step one move, "Play rest" continues. The plan base (state + history) is recorded when the solution is computed and retired when coach replaces the plan, so a stale plan can never be stepped from the wrong state.
+- Replay gained `‹ ›` step buttons around the timeline slider.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

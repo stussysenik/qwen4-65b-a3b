@@ -56,6 +56,50 @@ function loadColors(): number[] {
   return [...DEFAULT_STICKER];
 }
 
+// Difficulty presets. Everything is a parameter: a beginner gets named moves,
+// slow playback and coaching; WCA mode is the competition rulebook (inspection
+// with +2/DNF, no hints, no solver) so a novice can climb the same ladder a
+// delegate would judge.
+const SETTINGS_KEY = "rubiks-twin-settings";
+
+type Level = "beginner" | "casual" | "pro" | "wca";
+
+interface Settings {
+  level: Level;
+  hints: boolean;
+  inspect: boolean;
+  coach: boolean;
+  competition: boolean;
+}
+
+const LEVELS: Record<Level, Omit<Settings, "level"> & { speed: number; blurb: string }> = {
+  beginner: { hints: true, inspect: false, coach: true, competition: false, speed: 320, blurb: "named moves, slow playback, coach on" },
+  casual: { hints: true, inspect: false, coach: false, competition: false, speed: 180, blurb: "named moves, free timing" },
+  pro: { hints: false, inspect: true, coach: false, competition: false, speed: 110, blurb: "no hints, WCA inspection" },
+  wca: { hints: false, inspect: true, coach: false, competition: true, speed: 80, blurb: "competition rules: inspection with +2/DNF, no solver" },
+};
+
+const LEVEL_ORDER: Level[] = ["beginner", "casual", "pro", "wca"];
+
+function loadSettings(): Settings {
+  try {
+    const v = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null") as Partial<Settings> | null;
+    if (v && typeof v.level === "string" && v.level in LEVELS) {
+      const base = LEVELS[v.level as Level];
+      return {
+        level: v.level as Level,
+        hints: typeof v.hints === "boolean" ? v.hints : base.hints,
+        inspect: typeof v.inspect === "boolean" ? v.inspect : base.inspect,
+        coach: typeof v.coach === "boolean" ? v.coach : base.coach,
+        competition: typeof v.competition === "boolean" ? v.competition : base.competition,
+      };
+    }
+  } catch {
+    // fall through to default
+  }
+  return { level: "casual", hints: true, inspect: false, coach: false, competition: false };
+}
+
 // The drill set is gated once at module load: only algs the engine proved legal
 // are offered (last-layer cases for OLL/PLL, cross-and-other-pairs intact for
 // F2L), so a wrong remembered alg can never be drilled.
@@ -163,6 +207,20 @@ function inverse(m: Move): Move {
   return { face: m.face, depth: m.depth, turn: m.turn === 1 ? 1 : 2 - m.turn };
 }
 
+// Beginner spelling of a move: which side, which way, how many layers.
+const FACE_HINT = ["up", "right", "front", "down", "left", "back"] as const;
+const COLOR_NAME: Record<string, string> = {
+  "#f2f2f2": "white", "#d94f4f": "red", "#4fae5f": "green",
+  "#f2d94f": "yellow", "#e8823a": "orange", "#4f7fd9": "blue",
+};
+const colorName = (hex: string): string => COLOR_NAME[hex.toLowerCase()] ?? hex.toUpperCase();
+
+function moveHint(m: Move, n: number): string {
+  const layers = m.depth >= n ? "whole cube" : m.depth === 1 ? "outer layer" : `${m.depth} layers`;
+  const turn = m.turn === 0 ? "clockwise" : m.turn === 1 ? "half turn" : "counter-clockwise";
+  return `${FACE_HINT[m.face]} side, ${turn}, ${layers}`;
+}
+
 function Clock({ startedAt, lastMs, inspectAt }: { startedAt: number | null; lastMs: number | null; inspectAt: number | null }) {  const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (startedAt === null && inspectAt === null) return;
@@ -227,10 +285,11 @@ export default function App() {
   const [queued, setQueued] = useState<Queued[]>([]);
   const [history, setHistory] = useState<Move[]>([]);
   const [solution, setSolution] = useState<Group[] | null>(null);
-  const [speed, setSpeed] = useState(180);
+  const [speed, setSpeed] = useState(() => LEVELS[loadSettings().level].speed);
   const [depth, setDepth] = useState(1);
   const [prime, setPrime] = useState(false);
-  const [coach, setCoach] = useState(false);
+  const [coach, setCoach] = useState(() => loadSettings().coach);
+  const [settings, setSettings] = useState<Settings>(loadSettings);
   const [blind, setBlind] = useState(false);
   const [message, setMessage] = useState("");
   const [solving, setSolving] = useState(false);
@@ -259,6 +318,22 @@ export default function App() {
   useEffect(() => {
     coachRef.current = coach;
   }, [coach]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // storage is a convenience, never a dependency
+    }
+  }, [settings]);
+
+  // A preset is just a bundle of parameters; any of them can still be flipped.
+  const applyLevel = (level: Level): void => {
+    const p = LEVELS[level];
+    setSettings({ level, hints: p.hints, inspect: p.inspect, coach: p.coach, competition: p.competition });
+    setCoach(p.coach);
+    setSpeed(p.speed);
+  };
 
   useEffect(() => {
     blindRef.current = blind;
@@ -349,6 +424,33 @@ export default function App() {
     playingRef.current = false;
   };
 
+  // Step-through: a plan is replayable chip by chip from the exact state it was
+  // computed on. The groups identity guards against stale plans -- coach mode
+  // replaces the plan every move, which retires the base instead of mis-stepping.
+  const solutionBaseRef = useRef<{ groups: Group[]; state: StateN; history: Move[] } | null>(null);
+
+  const showSolution = (groups: Group[] | null): void => {
+    solutionBaseRef.current = groups === null ? null : { groups, state: stateRef.current, history: historyRef.current };
+    setSolution(groups);
+  };
+
+  const stepTo = (k: number): void => {
+    const base = solutionBaseRef.current;
+    if (!solution || !base || base.groups !== solution) return;
+    const moves = solution.flatMap((g) => g.moves);
+    const target = Math.max(0, Math.min(moves.length, k));
+    sessionRef.current++;
+    queueRef.current = [];
+    setQueued([]);
+    let s = base.state;
+    for (let i = 0; i < target; i++) s = cubeRef.current.apply(s, moves[i]);
+    stateRef.current = s;
+    setState(s);
+    setHistory([...base.history, ...moves.slice(0, target)]);
+    sceneRef.current?.build(cubeRef.current.n, s);
+    setReplayAt(null);
+  };
+
   const enqueue = (moves: Move[], auto = false): void => {
     if (replayAtRef.current !== null) {
       setReplayAt(null);
@@ -400,7 +502,7 @@ export default function App() {
     setState(s);
     setQueued([]);
     setHistory([]);
-    setSolution(null);
+    showSolution(null);
     setMessage("");
     setScrambleText("");
     setStartedAt(null);
@@ -452,7 +554,7 @@ export default function App() {
         if (n === 3) {
           const phases = solvePhases(snapshot);
           const groups = phases.map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
-          setSolution(groups);
+          showSolution(groups);
           setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "");
           enqueue(groups.flatMap((g) => g.moves), true);
           return;
@@ -464,7 +566,7 @@ export default function App() {
           setMessage("cube changed while solving, solution discarded");
           return;
         }
-        setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+        showSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
         if (moves.length > 300) {
           // Big-cube solutions run to thousands of moves; animating them would
           // take hours, so jump to solved and keep the list for reference.
@@ -532,7 +634,7 @@ export default function App() {
       try {
         if (n === 3) {
           const groups = solvePhases(snapshot).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
-          setSolution(groups);
+          showSolution(groups);
           setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "hint");
         } else if (solvable) {
           setSolving(true);
@@ -542,7 +644,7 @@ export default function App() {
             setMessage("cube changed while solving, hint discarded");
             return;
           }
-          setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+          showSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
           setMessage(moves.length === 0 ? "already solved" : "hint");
         }
       } catch (e) {
@@ -618,7 +720,7 @@ export default function App() {
     }
     if (e.key === " ") {
       e.preventDefault();
-      if (startedAtRef.current !== null) return;
+      if (startedAtRef.current !== null || !settings.inspect) return;
       if (inspectRef.current === null) {
         inspectRef.current = Date.now();
         setInspectAt(inspectRef.current);
@@ -649,6 +751,17 @@ export default function App() {
 
   const busy = queued.length > 0;
   const solvable = n <= 7;
+  // Plan stepping: chips are indexed over the whole plan; planAt is how many
+  // plan moves are already in the history (valid only while the base matches).
+  const solMoves = solution?.flatMap((g) => g.moves) ?? [];
+  const solBase = solutionBaseRef.current;
+  const planAt = solution && solBase && solBase.groups === solution ? Math.max(0, Math.min(solMoves.length, history.length - solBase.history.length)) : 0;
+  let chipIndex = 0;
+  const planGroups = solution?.map((g) => {
+    const start = chipIndex;
+    chipIndex += g.moves.length;
+    return { name: g.name, moves: g.moves, start };
+  });
   const blindfolded = blind && startedAt !== null;
   const drillTimes = drill ? loadDrillTimes(drill.name) : [];
   const bestDrill = drillTimes.some((t) => t >= 0) ? Math.min(...drillTimes.filter((t) => t >= 0)) : null;
@@ -679,15 +792,15 @@ export default function App() {
         <aside>
           <div className="row">
             <button onClick={scramble}>Scramble</button>
-            <button onClick={solveNow} disabled={!solvable || solving} title={solvable ? "" : "solving is not available for this size"}>
+            <button onClick={solveNow} disabled={!solvable || solving || settings.competition} title={settings.competition ? "competition mode: solver off" : solvable ? "" : "solving is not available for this size"}>
               Solve
             </button>
-            <button onClick={hintNow} disabled={!solvable || solving}>Hint</button>
+            <button onClick={hintNow} disabled={!solvable || solving || settings.competition} title={settings.competition ? "competition mode: no hints" : ""}>Hint</button>
           </div>
           <div className="row">
             <button onClick={undo} disabled={!history.length || busy}>Undo</button>
             <button onClick={stop} disabled={!busy}>Stop</button>
-            <button className={coach ? "on" : ""} onClick={() => setCoach(!coach)} disabled={n !== 3} title={n === 3 ? "" : "coach speaks the 3x3 phase solver"}>
+            <button className={coach ? "on" : ""} onClick={() => { const next = !coach; setCoach(next); setSettings((s) => ({ ...s, coach: next })); }} disabled={n !== 3 || settings.competition} title={settings.competition ? "competition mode: no coaching" : n === 3 ? "" : "coach speaks the 3x3 phase solver"}>
               Coach
             </button>
             <button className={blind ? "on" : ""} onClick={() => setBlind(!blind)} title="hide the cube while the clock runs; separate blind time list">
@@ -723,6 +836,15 @@ export default function App() {
               </label>
             ))}
             <button onClick={() => applyColors([...DEFAULT_STICKER])} title="default palette">Reset</button>
+          </div>
+          <div className="row levels">
+            {LEVEL_ORDER.map((l) => (
+              <button key={l} className={settings.level === l ? "on" : ""} onClick={() => applyLevel(l)} title={LEVELS[l].blurb}>{l}</button>
+            ))}
+          </div>
+          <div className="row toggles">
+            <label className="check"><input type="checkbox" checked={settings.hints} onChange={(e) => setSettings((s) => ({ ...s, hints: e.target.checked }))} /> hints</label>
+            <label className="check"><input type="checkbox" checked={settings.inspect} onChange={(e) => setSettings((s) => ({ ...s, inspect: e.target.checked }))} /> inspection</label>
           </div>
           <div className="timer">
             <Clock startedAt={startedAt} lastMs={lastMs} inspectAt={inspectAt} />
@@ -811,32 +933,61 @@ export default function App() {
           {scrambleText && <p className="scramble">{scrambleText}</p>}
           {history.length > 0 && (
             <div className="row">
+              <button onClick={() => setReplayAt(Math.max(0, (replayAt ?? history.length) - 1))} disabled={replayAt === 0} title="step back">‹</button>
               <label className="speed">
                 Replay
                 <input type="range" min={0} max={history.length} value={replayAt ?? history.length} onChange={(e) => setReplayAt(Number(e.target.value))} />
                 <span>{replayAt ?? history.length}/{history.length}</span>
               </label>
+              <button
+                onClick={() => {
+                  if (replayAt === null) return;
+                  setReplayAt(replayAt + 1 >= history.length ? null : replayAt + 1);
+                }}
+                disabled={replayAt === null}
+                title="step forward"
+              >›</button>
               {replayAt !== null && <button onClick={() => { setReplayAt(null); sceneRef.current?.build(n, stateRef.current); }}>Live</button>}
             </div>
           )}
           {message && <p className="message">{message}</p>}
 
           {!blindfolded && <Net state={viewed} n={n} colors={colors.map(hexOf)} theme={theme} />}
+          {settings.hints && (
+            <div className="legend">
+              {FACE_HINT.map((name, f) => (
+                <span key={name} className="chip"><i style={{ background: hexOf(colors[f]) }} />{name} · {colorName(hexOf(colors[f]))}</span>
+              ))}
+            </div>
+          )}
+          {settings.hints && queued[0] && <p className="hint">next: {moveHint(queued[0].m, n)}</p>}
+          {settings.hints && !queued[0] && history.length > 0 && <p className="hint">last: {moveHint(history[history.length - 1], n)}</p>}
 
           <section className="moves">
-            {solution ? (
-              solution.map((g) => (
-                <div key={g.name} className="group">
-                  <h3>{g.name}</h3>
-                  <div className="chips">
-                    {g.moves.length === 0 ? <span className="muted">done</span> : null}
-                    {g.moves.slice(0, 120).map((m, i) => (
-                      <span key={i} className="chip">{moveNameN(m)}</span>
-                    ))}
-                    {g.moves.length > 120 ? <span className="chip muted">+{g.moves.length - 120} more</span> : null}
-                  </div>
+            {solution && planGroups ? (
+              <>
+                <div className="row step">
+                  <button onClick={() => stepTo(planAt - 1)} disabled={busy || planAt === 0} title="step back">‹</button>
+                  <span className="muted">{planAt}/{solMoves.length}</span>
+                  <button onClick={() => stepTo(planAt + 1)} disabled={busy || planAt >= solMoves.length} title="step forward">›</button>
+                  <button onClick={() => stepTo(0)} disabled={busy || planAt === 0}>Start</button>
+                  <button onClick={() => enqueue(solMoves.slice(planAt), true)} disabled={busy || planAt >= solMoves.length}>Play rest</button>
                 </div>
-              ))
+                {planGroups.map((g) => (
+                  <div key={g.name} className="group">
+                    <h3>{g.name}</h3>
+                    <div className="chips">
+                      {g.moves.length === 0 ? <span className="muted">done</span> : null}
+                      {g.moves.slice(0, 120).map((m, i) => (
+                        <button key={i} className={`chip ${g.start + i + 1 === planAt ? "on" : ""}`} onClick={() => stepTo(g.start + i + 1)} disabled={busy}>
+                          {moveNameN(m)}
+                        </button>
+                      ))}
+                      {g.moves.length > 120 ? <span className="chip muted">+{g.moves.length - 120} more</span> : null}
+                    </div>
+                  </div>
+                ))}
+              </>
             ) : (
               <div className="chips">
                 {history.length === 0 ? <span className="muted">no moves yet</span> : null}
@@ -851,7 +1002,7 @@ export default function App() {
             Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom. Left/Right arrows scrub timeline.
           </p>
           <p className="hint muted">
-            {n <= 6 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver does not finish 7x7 yet.`}
+            {solvable ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; no solver for this size.`}
           </p>
         </aside>
       </main>
