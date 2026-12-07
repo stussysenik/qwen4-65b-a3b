@@ -43,10 +43,14 @@ killed after. Commit after every verified step.
 1. 5x5 wings: after centers + pairing + shadow solve the residual is 24
    facelets = 6 flipped dedges (wing stickers swapped within a dedge), all
    orbit parities even. Cause: `solveEdges` pairs on sorted color pairs, so
-   wings may pair in either order. Lead: oriented pairing fixes the even
-   case; only a genuinely odd case needs the classic odd-slice + center
-   restoration alg. The 2-dedge-flip beam and an even-slice family scan both
-   miss, and `W^2` does not restore centers, so no known primitive exists yet.
+   wings may pair in either order. Measured 2026-12-07: pairing on the
+   ORIENTED target from the start is worse, not better -- the aimed beam
+   misses and pairing gets stuck at 20/36 and 25/36 on seeds 1-2 (plain
+   pairing reaches 36/36), so it was reverted. The residual is an EVEN
+   permutation (6 transpositions of wings), so it is reachable; the gap is
+   beam depth/aim for a ~15-move parity sequence, not the parity class.
+   The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
+   does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.

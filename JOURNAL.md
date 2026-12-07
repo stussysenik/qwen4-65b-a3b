@@ -246,3 +246,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - oriented pairing measured and reverted
+
+- Tried the recorded lead: `solveEdges` pairing on the ORIENTED target (wing must show its dedge face's color on that face) instead of the plain color pair.
+- Result: the aimed beam misses the stricter target and pairing gets stuck -- 5x5 seed 1 at 19/36 after 3 attempts, seed 2 at 25/36 (~30 s each) -- while plain pairing reaches 36/36. Reverted in the same task; `big.ts` is unchanged from `79fa127`.
+- What the numbers say: the residual is an even permutation (6 wing transpositions), so it IS reachable by even library moves; the missing piece is beam depth/aim for what is a ~15-move parity sequence, not a parity-class obstruction.
+- Verified by the scratch vitest run (deleted after the experiment) with the existing solved-keyed logging; no repo code changed.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
