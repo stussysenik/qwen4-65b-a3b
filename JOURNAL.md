@@ -431,3 +431,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - The same probe found a 6x6 scramble (wide depth 1..3) that exhausts all four reduction rounds and throws "reduction left the cube unsolved" after ~650 s. Recorded on the board; the passing test only covers depths up to n-1.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- scramble notation matches the cube
+
+- `Scramble` used to enqueue onto whatever position the cube was in, so the shown notation never described the result (two quick scrambles stacked invisibly). It now resets to solved first: the notation is exact and a pending queue cannot pile up.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

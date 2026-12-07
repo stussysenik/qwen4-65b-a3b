@@ -414,7 +414,7 @@ export default function App() {
   };
 
   const scramble = (): void => {
-    setDrillRun(null);
+    reset(n);
     const moves: Move[] = [];
     let last = -1;
     const maxDepth = Math.min(2, n - 1);
@@ -425,14 +425,7 @@ export default function App() {
       moves.push({ face, depth, turn: Math.floor(Math.random() * 3) });
       last = face;
     }
-    setSolution(null);
-    setMessage("");
     setScrambleText(moves.map(moveNameN).join(" "));
-    startedAtRef.current = null;
-    inspectRef.current = null;
-    setStartedAt(null);
-    setLastMs(null);
-    setInspectAt(null);
     enqueue(moves, true);
   };
 
