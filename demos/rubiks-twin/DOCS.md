@@ -69,6 +69,18 @@ killed after. Commit after every verified step.
    labels cannot distinguish the two wings of a dedge, so the next real
    step is a distinct-piece formulation (assign wing slot ids, solve the
    coset) or Schreier-Sims; heuristic search is exhausted.
+   DISTINCT-PIECE RESULT 2026-12-07 (subagent, independently re-verified):
+   a fixing sequence EXISTS and works. The library subgroup acts as A24 on
+   the 24 wings, all even; the flip is a cocycle forced by the wing perm
+   (166316 distinct perms sampled, 0 inconsistencies), so no pure flip
+   exists and the goal at identity perm is unreachable -- the target must be
+   a flip-0 coset, not identity. Construction: base 3-cycle (0 15 11) from 2
+   library entries; every ordered triple is a conjugate q.base.q^-1 (12144 =
+   24*23*22, full table); decompose the target perm into 3-cycles, realize
+   each. Seed 1: 40 generators = 296 real moves, cube fully solved, shadow
+   parity 0. NEXT: implement this as a general wing-correction pass in the
+   engine (wing ids, target coset, cached triple table), then wire into
+   solveBig for n=5 and extend to 6/7.
    The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
    does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).

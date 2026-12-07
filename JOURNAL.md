@@ -299,3 +299,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Labels stay best effort per the documented semantics: the gate proves the alg is legal, not that the number is the official case number.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - 5x5 wing flip fixed by 3-cycle construction
+
+- Distinct-piece formulation (subagent work, result independently re-verified here): the edge library subgroup acts as A24 on the 24 wings, and the wing flip is a cocycle forced by the wing permutation (200k products, 166316 distinct perms, 0 inconsistencies). So no pure flip exists in the subgroup, and "identity perm with 0 flips" is NOT a reachable goal -- the correction must target the flip-0 coset.
+- Construction: a base 3-cycle (0 15 11) built from 2 library entries; conjugation reaches every ordered triple (12144 = 24*23*22, full table); decompose the target permutation into 3-cycles and realize each as q.base.q^-1.
+- Seed-1 residual: 40 generators expand to 296 real moves. Independent verification in a fresh scratch test: `before 24 wrong, fix 296 moves, after 0 wrong, shadow parity 0` -- the cube is fully solved.
+- The 296-move word is state-specific; the durable asset is the recipe. Next step is a general wing-correction pass in the engine with a cached triple table.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
