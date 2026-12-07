@@ -228,3 +228,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/engine test` (43 passed, 12 files) and `pnpm --filter @rubiks/web build`.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - custom color scheme
+
+- `scene.ts`: the sticker palette is now scene state (`DEFAULT_STICKER` + `setColors`), swapped without rebuilding geometry; cached materials are disposed first or old swatches would survive the swap.
+- `Net.tsx`: takes the palette as a prop instead of owning a copy, so the 3D view and the 2D net can never disagree.
+- `App.tsx`: six color inputs (U R F D L B) plus Reset, persisted as `rubiks-twin-colors` in localStorage and restored on load.
+- Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

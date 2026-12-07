@@ -5,14 +5,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Cube, createCube, faceletAtN, FACE_NORMALS, type Move, type StateN } from "@rubiks/engine";
 
-const STICKER: Record<number, number> = {
-  0: 0xf2f2f2, // U white
-  1: 0xd94f4f, // R red
-  2: 0x4fae5f, // F green
-  3: 0xf2d94f, // D yellow
-  4: 0xe8823a, // L orange
-  5: 0x4f7fd9, // B blue
-};
+// Sticker palette indexed by facelet color (U R F D L B). Mutable per scene:
+// setColors swaps it without rebuilding geometry.
+export const DEFAULT_STICKER: readonly number[] = [0xf2f2f2, 0xd94f4f, 0x4fae5f, 0xf2d94f, 0xe8823a, 0x4f7fd9];
 const DARK = 0x121212;
 
 // BoxGeometry material order: +x, -x, +y, -y, +z, -z.
@@ -37,6 +32,7 @@ export class CubeScene {
   private pivot = new THREE.Group();
   private cubies: Cubie[] = [];
   private palette = new Map<number, THREE.MeshLambertMaterial>();
+  private sticker: number[] = [...DEFAULT_STICKER];
   private geometry = new THREE.BoxGeometry(0.96, 0.96, 0.96);
   private observer: ResizeObserver;
   private generation = 0;
@@ -92,6 +88,15 @@ export class CubeScene {
     return m;
   }
 
+  // Recolor every sticker in place. Cached materials are per color, so the
+  // cache is disposed first or old swatches would survive the swap.
+  setColors(colors: readonly number[]): void {
+    this.sticker = colors.slice(0, 6);
+    for (const m of this.palette.values()) m.dispose();
+    this.palette.clear();
+    this.setStickers(this.state);
+  }
+
   build(n: number, state: StateN): void {
     this.generation++;
     this.pivot.clear();
@@ -132,7 +137,7 @@ export class CubeScene {
         const axis = nrm[0] !== 0 ? 0 : nrm[1] !== 0 ? 1 : 2;
         const outer = w[axis] === nrm[axis] * h;
         c.mats[s] = outer
-          ? this.mat(STICKER[state[faceletAtN(w[0], w[1], w[2], nrm[0], nrm[1], nrm[2], n)]])
+          ? this.mat(this.sticker[state[faceletAtN(w[0], w[1], w[2], nrm[0], nrm[1], nrm[2], n)]] ?? DARK)
           : this.mat(DARK);
       }
     }

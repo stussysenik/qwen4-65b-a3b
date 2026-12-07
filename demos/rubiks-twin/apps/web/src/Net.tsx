@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { StateN } from "@rubiks/engine";
 
-const COLORS = ["#f2f2f2", "#d94f4f", "#4fae5f", "#f2d94f", "#e8823a", "#4f7fd9"];
 // Net layout in face units: U above F, L F R B in a row, D below F.
 const SLOTS: Array<{ face: number; col: number; row: number }> = [
   { face: 0, col: 1, row: 0 },
@@ -12,7 +11,7 @@ const SLOTS: Array<{ face: number; col: number; row: number }> = [
   { face: 3, col: 1, row: 2 },
 ];
 
-export function Net({ state, n }: { state: StateN; n: number }) {
+export function Net({ state, n, colors }: { state: StateN; n: number; colors: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -33,12 +32,12 @@ export function Net({ state, n }: { state: StateN; n: number }) {
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
           const color = state[slot.face * n * n + r * n + c];
-          ctx.fillStyle = COLORS[color] ?? "#333";
+          ctx.fillStyle = colors[color] ?? "#333";
           ctx.fillRect((slot.col * n + c) * cell + 1.5, (slot.row * n + r) * cell + 1.5, cell - 3, cell - 3);
         }
       }
     }
-  }, [state, n]);
+  }, [state, n, colors]);
 
   return <canvas ref={ref} className="net" aria-label="2D facelet net" />;
 }

@@ -263,3 +263,25 @@ aside {
     min-height: 320px;
   }
 }
+
+.row.colors {
+  gap: 8px;
+}
+
+.color {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #9aa3ad;
+}
+
+.color input {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}

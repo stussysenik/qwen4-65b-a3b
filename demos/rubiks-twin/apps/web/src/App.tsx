@@ -3,7 +3,7 @@ import {
   buildDrill, Cube, createCube, moveNameN, OLL_CASES, PLL_CASES, solveAny, solvePhases, codeToMove,
   type DrillCase, type Move, type StateN,
 } from "@rubiks/engine";
-import { CubeScene } from "./scene";
+import { CubeScene, DEFAULT_STICKER } from "./scene";
 import { Net } from "./Net";
 
 const SIZES = [2, 3, 4, 5, 6, 7];
@@ -29,6 +29,19 @@ interface DrillRun {
 }
 
 const TIMES_KEY = "rubiks-twin-times";
+const COLORS_KEY = "rubiks-twin-colors";
+
+const hexOf = (v: number): string => `#${v.toString(16).padStart(6, "0")}`;
+
+function loadColors(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLORS_KEY) ?? "null") as unknown;
+    if (Array.isArray(v) && v.length === 6 && v.every((x) => typeof x === "number" && Number.isFinite(x))) return v as number[];
+  } catch {
+    // fall through to defaults
+  }
+  return [...DEFAULT_STICKER];
+}
 
 // The drill set is gated once at module load: only algs the engine proved legal
 // last-layer cases are offered, so a wrong remembered alg can never be drilled.
@@ -185,6 +198,7 @@ export default function App() {
   const [replayAt, setReplayAt] = useState<number | null>(null);
   const [drill, setDrill] = useState<DrillRun | null>(null);
   const [drillPick, setDrillPick] = useState(DRILL_CASES[0]?.name ?? "");
+  const [colors, setColors] = useState<number[]>(() => loadColors());
   const drillRef = useRef<DrillRun | null>(null);
   // The ref mirrors the state for the async playback loop; one setter keeps them equal.
   const setDrillRun = (d: DrillRun | null): void => {
@@ -207,6 +221,7 @@ export default function App() {
 
   useEffect(() => {
     const scene = new CubeScene(hostRef.current!);
+    scene.setColors(colors);
     sceneRef.current = scene;
     return () => {
       scene.dispose();
@@ -389,6 +404,16 @@ export default function App() {
   };
   const viewed = replayState() ?? state;
 
+  const applyColors = (next: number[]): void => {
+    setColors(next);
+    try {
+      localStorage.setItem(COLORS_KEY, JSON.stringify(next));
+    } catch {
+      // storage is a convenience, never a dependency
+    }
+    sceneRef.current?.setColors(next);
+  };
+
   const doMove = (face: number, primeMove = prime): void => {
     enqueue([{ face, depth: Math.min(depth, Math.floor(n / 2)), turn: primeMove ? 2 : 0 }]);
   };
@@ -542,6 +567,15 @@ export default function App() {
               </label>
             </div>
           )}
+          <div className="row colors">
+            {["U", "R", "F", "D", "L", "B"].map((k, face) => (
+              <label key={k} className="color">
+                {k}
+                <input type="color" value={hexOf(colors[face])} onChange={(e) => applyColors(colors.map((c, i) => (i === face ? parseInt(e.target.value.slice(1), 16) : c)))} />
+              </label>
+            ))}
+            <button onClick={() => applyColors([...DEFAULT_STICKER])} title="default palette">Reset</button>
+          </div>
           <div className="timer">
             <Clock startedAt={startedAt} lastMs={lastMs} inspectAt={inspectAt} />
             <div className="stats">
@@ -621,7 +655,7 @@ export default function App() {
           )}
           {message && <p className="message">{message}</p>}
 
-          {!blindfolded && <Net state={viewed} n={n} />}
+          {!blindfolded && <Net state={viewed} n={n} colors={colors.map(hexOf)} />}
 
           <section className="moves">
             {solution ? (

@@ -50,8 +50,8 @@ killed after. Commit after every verified step.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
-5. Feature queue (no dependence on 5x5+ solving): named sessions, custom
-   color scheme; OLL set is 15 verified algs, far from the full 57.
+5. Feature queue (no dependence on 5x5+ solving): named sessions; OLL set
+   is 15 verified algs, far from the full 57.
 
 ## Tasks
 
@@ -66,6 +66,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 edge pairing completes on 4x4 (beam endgame)
 - [x] 2026-12-07 drill gate in the engine (verified LL algs, AUF dedupe) + web Drill panel
 - [x] 2026-12-07 OLL drill subset: 15 algs, every one gate-verified
+- [x] 2026-12-07 custom color scheme (3D + net share one palette, persisted)
 - [ ] 5x5..7x7 edge pairing endgame
 - [ ] shadow + parity stage, `solveAny` for n=4+
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
