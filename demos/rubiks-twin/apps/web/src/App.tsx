@@ -70,6 +70,13 @@ function averageOf(times: number[], k: number): number | null {
   return Math.round(w.reduce((s, v) => s + v, 0) / w.length);
 }
 
+// Mean of the valid solves: DNFs are excluded, not counted as zero.
+function meanOf(times: number[]): number | null {
+  const valid = times.filter((t) => t >= 0);
+  if (valid.length === 0) return null;
+  return Math.round(valid.reduce((s, v) => s + v, 0) / valid.length);
+}
+
 function inverse(m: Move): Move {
   return { face: m.face, depth: m.depth, turn: m.turn === 1 ? 1 : 2 - m.turn };
 }
@@ -125,6 +132,7 @@ export default function App() {
   const penaltyRef = useRef(0);
   const coachRef = useRef(false);
   const blindRef = useRef(false);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -352,6 +360,30 @@ export default function App() {
     setTimes(next);
   };
 
+  const exportTimes = (): void => {
+    const data = localStorage.getItem(TIMES_KEY) ?? "{}";
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "rubiks-twin-times.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importTimes = async (file: File): Promise<void> => {
+    try {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      const clean: Record<string, number[]> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (Array.isArray(v) && v.every((x) => typeof x === "number" && Number.isFinite(x))) clean[k] = v as number[];
+      }
+      localStorage.setItem(TIMES_KEY, JSON.stringify(clean));
+      setTimes(loadTimes(n, blindRef.current));
+    } catch {
+      // A malformed file changes nothing.
+    }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === " ") {
@@ -449,6 +481,9 @@ export default function App() {
               <span>best {times.some((t) => t >= 0) ? formatMs(Math.min(...times.filter((t) => t >= 0))) : "–"}</span>
               <span>ao5 {averageOf(times, 5) !== null ? formatMs(averageOf(times, 5)!) : "–"}</span>
               <span>ao12 {averageOf(times, 12) !== null ? formatMs(averageOf(times, 12)!) : "–"}</span>
+              <span>ao50 {averageOf(times, 50) !== null ? formatMs(averageOf(times, 50)!) : "–"}</span>
+              <span>ao100 {averageOf(times, 100) !== null ? formatMs(averageOf(times, 100)!) : "–"}</span>
+              <span>mean {meanOf(times) !== null ? formatMs(meanOf(times)!) : "–"}</span>
               <span>{times.length} {blind ? "BLD" : "solves"}</span>
             </div>
           </div>
@@ -457,6 +492,23 @@ export default function App() {
             <button onClick={() => penalize("dnf")} disabled={!times.length}>DNF</button>
             <button onClick={() => penalize("del")} disabled={!times.length}>Del</button>
             <button onClick={() => penalize("clear")} disabled={!times.length}>Clear</button>
+          </div>
+          <div className="row">
+            <button onClick={exportTimes}>Export</button>
+            <button onClick={() => importRef.current?.click()} title="replaces the stored time lists">
+              Import
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept="application/json,.json"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importTimes(f);
+                e.target.value = "";
+              }}
+            />
           </div>
           {times.length > 0 && (
             <div className="chips">

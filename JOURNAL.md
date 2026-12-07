@@ -190,3 +190,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `tsc --noEmit` and a production `vite build`.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — deeper stats and time-list export/import
+
+- Stats row now shows ao50, ao100 and the mean of valid solves (DNFs excluded, never counted as zero) next to best/ao5/ao12.
+- Export downloads the whole time store as `rubiks-twin-times.json`; Import validates it (arrays of finite numbers only) and replaces the store, then reloads the current list.
+- Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
