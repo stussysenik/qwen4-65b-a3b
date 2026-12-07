@@ -11,7 +11,8 @@
 // quarter, half or three-quarter turn, derived from the same rotation
 // matrices the 3D scene uses.
 
-import { FACE_NAMES, FACE_NORMALS, MOVE_ROTATIONS } from "./core";
+import { FACE_NAMES, FACE_NORMALS } from "./core";
+import { cubeSolid, half, solidQuarterPerm, solvedState } from "./solid";
 
 export const U = 0, R = 1, F = 2, D = 3, L = 4, B = 5;
 
@@ -29,43 +30,20 @@ export function moveNameN(m: Move): string {
 }
 
 export function createCube(n: number): StateN {
-  const s = new Uint8Array(6 * n * n);
-  for (let f = 0; f < 6; f++) for (let k = 0; k < n * n; k++) s[f * n * n + k] = f;
-  return s;
+  return solvedState(cubeSolid, n);
 }
 
 export function faceOfFacelet(i: number, n: number): number {
-  return (i / (n * n)) | 0;
+  return cubeSolid.faceOfFacelet(i, n);
 }
-
-const half = (n: number): number => (n - 1) / 2;
-const idx = (v: number, n: number): number => v + half(n); // world coord -> 0..n-1
 
 // World position of a facelet's sticker site (same layout as core.ts).
 export function faceletWorld(i: number, n: number): [number, number, number] {
-  const f = faceOfFacelet(i, n);
-  const h = half(n);
-  const r = (((i % (n * n)) / n) | 0) - h;
-  const c = (i % n) - h;
-  switch (f) {
-    case U: return [c, h, r];
-    case R: return [h, -r, -c];
-    case F: return [c, -r, h];
-    case D: return [c, -h, -r];
-    case L: return [-h, -r, c];
-    default: return [-c, -r, -h];
-  }
+  return cubeSolid.faceletWorld(i, n);
 }
 
 export function faceletAt(x: number, y: number, z: number, nx: number, ny: number, nz: number, n: number): number {
-  const h = half(n);
-  const nn = n * n;
-  if (ny === 1) return U * nn + idx(z, n) * n + idx(x, n);
-  if (nx === 1) return R * nn + idx(-y, n) * n + idx(-z, n);
-  if (nz === 1) return F * nn + idx(-y, n) * n + idx(x, n);
-  if (ny === -1) return D * nn + idx(-z, n) * n + idx(x, n);
-  if (nx === -1) return L * nn + idx(-y, n) * n + idx(z, n);
-  return B * nn + idx(-y, n) * n + idx(-x, n);
+  return cubeSolid.faceletAt(x, y, z, nx, ny, nz, n);
 }
 
 // A facelet permutation: 16-bit because 6n^2 exceeds 255 at n >= 7.
@@ -74,30 +52,7 @@ export type Perm = Uint16Array;
 // perm[p] = source facelet whose sticker lands at p after a clockwise quarter
 // turn of the outermost `depth` layers of `face`.
 export function quarterPerm(n: number, face: number, depth: number): Perm {
-  const rot = MOVE_ROTATIONS[face];
-  const normal = FACE_NORMALS[face];
-  const axis = normal[0] !== 0 ? 0 : normal[1] !== 0 ? 1 : 2;
-  const h = half(n);
-  const total = 6 * n * n;
-  const perm: Perm = new Uint16Array(total);
-  for (let p = 0; p < total; p++) {
-    const w = faceletWorld(p, n);
-    const d = h - normal[axis] * w[axis]; // 0 = outermost layer
-    if (d >= depth) {
-      perm[p] = p;
-      continue;
-    }
-    // Inverse rotation m^T . v (same direction core.ts uses for cw turns).
-    const x0 = rot[0][0] * w[0] + rot[1][0] * w[1] + rot[2][0] * w[2];
-    const y0 = rot[0][1] * w[0] + rot[1][1] * w[1] + rot[2][1] * w[2];
-    const z0 = rot[0][2] * w[0] + rot[1][2] * w[1] + rot[2][2] * w[2];
-    const nw = FACE_NORMALS[faceOfFacelet(p, n)];
-    const nx = rot[0][0] * nw[0] + rot[1][0] * nw[1] + rot[2][0] * nw[2];
-    const ny = rot[0][1] * nw[0] + rot[1][1] * nw[1] + rot[2][1] * nw[2];
-    const nz = rot[0][2] * nw[0] + rot[1][2] * nw[1] + rot[2][2] * nw[2];
-    perm[p] = faceletAt(x0, y0, z0, nx, ny, nz, n);
-  }
-  return perm;
+  return solidQuarterPerm(cubeSolid, n, face, depth);
 }
 
 export function compose(a: Perm, b: Perm): Perm {

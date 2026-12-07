@@ -507,3 +507,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - `docs/pyraminx-spec.md`: the next puzzle family. Plan is a `Solid` seam over the existing geometry-derived move tables, Pyraminx first; the web scene is cube-only (`scene.ts:104`), so it also needs a solid-driven mesh builder. New `docs/` folder for durable specs; owner can veto the layout.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- Solid geometry seam
+
+- `solid.ts`: the geometry a move table needs is now an interface -- `faceletWorld`, `faceletAt`, `faceOfFacelet`, `facelets`, `rotation`, `layer` -- with `cubeSolid` as its first implementation. `solidQuarterPerm` is the generic move-table builder.
+- `nxn.ts` keeps every export and delegates to `cubeSolid`; the formulas moved, they did not change.
+- Behavior preserved: full engine suite 16 files / 71 tests, exit 0.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
