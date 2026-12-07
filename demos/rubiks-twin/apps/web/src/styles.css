@@ -145,6 +145,14 @@ aside {
   letter-spacing: 0.02em;
 }
 
+.clock.inspect {
+  color: var(--accent);
+}
+
+.clock.inspect.over {
+  color: #f0b45c;
+}
+
 .stats {
   display: flex;
   gap: 10px;

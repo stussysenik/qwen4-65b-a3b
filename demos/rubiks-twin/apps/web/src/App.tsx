@@ -42,12 +42,15 @@ function saveTime(n: number, ms: number): void {
 }
 
 function formatMs(ms: number): string {
+  if (ms < 0) return "DNF";
   return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
 }
 
 function averageOf(times: number[], k: number): number | null {
   if (times.length < k) return null;
-  const w = times.slice(-k).sort((a, b) => a - b).slice(1, -1);
+  // WCA: DNF is the worst result, so it sorts last and is trimmed like one.
+  const w = times.slice(-k).map((t) => (t < 0 ? Infinity : t)).sort((a, b) => a - b).slice(1, -1);
+  if (w.some((v) => !Number.isFinite(v))) return -1;
   return Math.round(w.reduce((s, v) => s + v, 0) / w.length);
 }
 
@@ -55,14 +58,19 @@ function inverse(m: Move): Move {
   return { face: m.face, depth: m.depth, turn: m.turn === 1 ? 1 : 2 - m.turn };
 }
 
-function Clock({ startedAt, lastMs }: { startedAt: number | null; lastMs: number | null }) {
+function Clock({ startedAt, lastMs, inspectAt }: { startedAt: number | null; lastMs: number | null; inspectAt: number | null }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (startedAt === null) return;
+    if (startedAt === null && inspectAt === null) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 50);
     return () => clearInterval(id);
-  }, [startedAt]);
+  }, [startedAt, inspectAt]);
+  if (inspectAt !== null) {
+    const left = 15000 - (now - inspectAt);
+    const label = left >= 0 ? (left / 1000).toFixed(1) : left > -2000 ? "+2" : "DNF";
+    return <span className={`clock inspect ${left < 0 ? "over" : ""}`}>{label}</span>;
+  }
   const ms = startedAt !== null ? now - startedAt : lastMs ?? 0;
   return <span className="clock">{formatMs(Math.max(0, ms))}</span>;
 }
@@ -77,6 +85,8 @@ export default function App() {
   const speedRef = useRef(180);
   const sessionRef = useRef(0);
   const startedAtRef = useRef<number | null>(null);
+  const inspectRef = useRef<number | null>(null);
+  const penaltyRef = useRef(0);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -88,6 +98,7 @@ export default function App() {
   const [scrambleText, setScrambleText] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [lastMs, setLastMs] = useState<number | null>(null);
+  const [inspectAt, setInspectAt] = useState<number | null>(null);
   const [times, setTimes] = useState<number[]>(() => loadTimes(3));
 
   useEffect(() => {
@@ -121,14 +132,21 @@ export default function App() {
         startedAtRef.current = Date.now();
         setStartedAt(startedAtRef.current);
         setLastMs(null);
+        // WCA inspection: over 15s is +2, over 17s is a DNF.
+        const ins = inspectRef.current;
+        penaltyRef.current = ins === null ? 0 : Date.now() - ins > 17000 ? -1 : Date.now() - ins > 15000 ? 2000 : 0;
+        inspectRef.current = null;
+        setInspectAt(null);
       }
       if (startedAtRef.current !== null && solved) {
         const ms = Date.now() - startedAtRef.current;
+        const rec = penaltyRef.current < 0 ? -1 : ms + penaltyRef.current;
         startedAtRef.current = null;
+        penaltyRef.current = 0;
         setStartedAt(null);
-        setLastMs(ms);
-        saveTime(cubeRef.current.n, ms);
-        setTimes((t) => [...t, ms]);
+        setLastMs(rec);
+        saveTime(cubeRef.current.n, rec);
+        setTimes((t) => [...t, rec]);
       }
     }
     playingRef.current = false;
@@ -151,6 +169,8 @@ export default function App() {
     queueRef.current = [];
     playingRef.current = false;
     startedAtRef.current = null;
+    inspectRef.current = null;
+    penaltyRef.current = 0;
     cubeRef.current = new Cube(size);
     const s = createCube(size);
     stateRef.current = s;
@@ -163,6 +183,7 @@ export default function App() {
     setScrambleText("");
     setStartedAt(null);
     setLastMs(null);
+    setInspectAt(null);
     setTimes(loadTimes(size));
     sceneRef.current?.build(size, s);
   };
@@ -182,8 +203,10 @@ export default function App() {
     setMessage("");
     setScrambleText(moves.map(moveNameN).join(" "));
     startedAtRef.current = null;
+    inspectRef.current = null;
     setStartedAt(null);
     setLastMs(null);
+    setInspectAt(null);
     enqueue(moves, true);
   };
 
@@ -226,6 +249,18 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === " ") {
+        e.preventDefault();
+        if (startedAtRef.current !== null) return;
+        if (inspectRef.current === null) {
+          inspectRef.current = Date.now();
+          setInspectAt(inspectRef.current);
+        } else {
+          inspectRef.current = null;
+          setInspectAt(null);
+        }
+        return;
+      }
       const face = KEY_FACES[e.key.toLowerCase()];
       if (face === undefined) return;
       e.preventDefault();
@@ -270,9 +305,9 @@ export default function App() {
             </label>
           </div>
           <div className="timer">
-            <Clock startedAt={startedAt} lastMs={lastMs} />
+            <Clock startedAt={startedAt} lastMs={lastMs} inspectAt={inspectAt} />
             <div className="stats">
-              <span>best {times.length ? formatMs(Math.min(...times)) : "–"}</span>
+              <span>best {times.some((t) => t >= 0) ? formatMs(Math.min(...times.filter((t) => t >= 0))) : "–"}</span>
               <span>ao5 {averageOf(times, 5) !== null ? formatMs(averageOf(times, 5)!) : "–"}</span>
               <span>ao12 {averageOf(times, 12) !== null ? formatMs(averageOf(times, 12)!) : "–"}</span>
               <span>{times.length} solves</span>
@@ -307,7 +342,7 @@ export default function App() {
           </section>
 
           <p className="hint">
-            Keys: U R F D L B, hold Shift for prime. Drag to orbit, scroll to zoom.
+            Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom.
           </p>
           <p className="hint muted">
             {n <= 4 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for big cubes is next.`}
