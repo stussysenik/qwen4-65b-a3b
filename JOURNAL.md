@@ -458,3 +458,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Fixed-seed regression (40 moves, depth 1..3, repeated faces) that used to throw `reduction left the cube unsolved` now converges 3 -> 1 -> 0 and solves in 73 s / 21599 moves; the old loop's fixed point is explained by the d = 1 word.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- F2L coverage ceiling
+
+- Standard F2L pair configurations (pair in U or slot, mod U) number 42; 30 are gated cases. The remaining 11 were attacked by IDA* over {R,U,F} from a constructed target state with cube-invariant repair on the last layer: every one either exceeds depth 12 (15 s budget, pair-distance heuristic) or has no realizable target with the LL solved. Recorded on the board; the next attempt needs a richer heuristic, not more depth.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

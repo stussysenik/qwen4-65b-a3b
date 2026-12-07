@@ -116,3 +116,4 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 difficulty presets (beginner/casual/pro/wca), hints legend, competition gating, plan step-through, replay steps — `b790bf5`
 - [x] 2026-12-07 mobile layout: 100dvh, bottom-half panel, net fits its container, 44px tap targets — `1d0a8b3`
 - [ ] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops
+- [ ] 2026-12-07 F2L trainer: 30 of the 41 standard cases gated; the missing 11 need a stronger search (IDA* over {R,U,F} with the pair-distance heuristic times out at depth 12, and some targets fail the cube invariants with the LL solved)
