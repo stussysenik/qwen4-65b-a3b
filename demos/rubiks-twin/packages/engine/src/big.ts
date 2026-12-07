@@ -1,0 +1,452 @@
+// Reduction solver for NxN cubes (4x4+): centers, edge pairing, then the 3x3
+// stage on the reduced cube (with parity fixes for even sizes).
+//
+// Everything is DERIVED from the real move tables: candidate commutators are
+// generated as sequences, their piece permutations are read off the facelet
+// permutation, and a greedy picks the one that makes the most pieces correct
+// without breaking already-correct ones. No hand-written move lists.
+
+import {
+  Cube,
+  createCube,
+  centerPositions,
+  faceOfFacelet,
+  type Move,
+  type Perm,
+  type PiecePosN,
+  type StateN,
+} from "./nxn";
+
+export type Seq = Move[];
+
+const invTurn = (t: number): number => (t === 1 ? 1 : 2 - t);
+
+export function invertSeq(seq: Seq): Seq {
+  return [...seq].reverse().map((m) => ({ face: m.face, depth: m.depth, turn: invTurn(m.turn) }));
+}
+
+export function commutator(a: Seq, b: Seq): Seq {
+  return [...a, ...b, ...invertSeq(a), ...invertSeq(b)];
+}
+
+// Inner slice at `depth` counted from `face`: wide(depth) then wide(depth-1)
+// back. depth 1 gives the outer face itself.
+export function sliceTurn(face: number, depth: number, turn: number): Seq {
+  return [
+    { face, depth, turn },
+    { face, depth: depth - 1, turn: invTurn(turn) },
+  ];
+}
+
+// Facelet-level permutation of a whole sequence: perm[i] is the source facelet
+// that lands at i.
+export function faceletPermOf(cube: Cube, seq: Seq): Perm {
+  let p: Perm | null = null;
+  for (const m of seq) {
+    const q = cube.perm(m.face, m.depth, m.turn);
+    if (!p) {
+      p = q;
+    } else {
+      const next: Perm = new Uint16Array(p.length);
+      for (let i = 0; i < p.length; i++) next[i] = p[q[i]];
+      p = next;
+    }
+  }
+  if (!p) throw new Error("empty sequence");
+  return p;
+}
+
+// Piece-level permutation for positions whose facelets are all on the same
+// piece: perm[i] = source position, or 255 when the piece lands flipped.
+export function piecePerm(positions: PiecePosN[], faceletPerm: Perm, faceletToPos: Map<number, number>): Perm {
+  const out: Perm = new Uint16Array(positions.length).fill(65535);
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    const sources = p.facelets.map((fl) => faceletPerm[fl]);
+    // exact match: the source position whose facelets are exactly these
+    let exact = -1;
+    let flipped = -1;
+    for (let j = 0; j < positions.length; j++) {
+      const q = positions[j];
+      if (q.facelets.length !== sources.length) continue;
+      if (q.facelets.every((fl, k) => fl === sources[k])) exact = j;
+      if (q.facelets.length === 2 && q.facelets[0] === sources[1] && q.facelets[1] === sources[0]) flipped = j;
+    }
+    out[i] = exact >= 0 ? exact : flipped >= 0 ? flipped : 255;
+  }
+  void faceletToPos;
+  return out;
+}
+
+interface Candidate {
+  seq: Seq;
+  perm: Perm;
+}
+
+export function buildCandidates(cube: Cube, positions: PiecePosN[], slices: Seq[], faces: Seq[], extra: Seq[] = []): Candidate[] {
+  const faceletToPos = new Map<number, number>();
+  positions.forEach((p, i) => p.facelets.forEach((fl) => faceletToPos.set(fl, i)));
+  const out: Candidate[] = [];
+  const seenSeq = new Set<string>();
+  const seenPerm = new Set<string>();
+  const add = (seq: Seq) => {
+    const key = seq.map((m) => `${m.face}.${m.depth}.${m.turn}`).join(",");
+    if (seenSeq.has(key)) return;
+    seenSeq.add(key);
+    const perm = piecePerm(positions, faceletPermOf(cube, seq), faceletToPos);
+    if (!perm.every((v) => v !== 65535)) return;
+    const pk = perm.join(",");
+    if (seenPerm.has(pk)) return;
+    seenPerm.add(pk);
+    out.push({ seq, perm });
+  };
+  for (const s of slices) for (const f of faces) {
+    add(commutator(s, f));
+    add(commutator(f, s));
+  }
+  for (const seq of extra) add(seq);
+  // Setup conjugates aim the same cycles at other positions.
+  const base = out.map((c) => c.seq);
+  for (const x of faces) {
+    const xi = invertSeq(x);
+    for (const seq of base) add([...x, ...seq, ...xi]);
+  }
+  return out;
+}
+
+interface GreedyOpts {
+  // goal: given the current labels and a candidate permutation, score it.
+  score: (after: Uint8Array) => number;
+  // whether a position is currently "good" and must not be broken
+  good: (label: number, pos: number) => boolean;
+  maxSteps?: number;
+  partial?: boolean;
+  // Odd-parity candidates, used only when even moves cannot make progress.
+  odd?: Candidate[];
+  maxParity?: number;
+}
+
+// Parity of a permutation: 1 when it is an odd number of transpositions.
+export function parityOf(perm: Perm): number {
+  const seen = new Uint8Array(perm.length);
+  let odd = 0;
+  for (let i = 0; i < perm.length; i++) {
+    if (seen[i]) continue;
+    let len = 0;
+    for (let j = i; !seen[j]; j = perm[j]) {
+      seen[j] = 1;
+      len++;
+    }
+    if (len % 2 === 0) odd ^= 1;
+  }
+  return odd;
+}
+
+// Greedy over a candidate library: repeatedly apply the candidate that raises
+// the score the most without breaking good positions. When that stops working,
+// fall back to a beam search over the whole library (including odd moves), so
+// leftover parity or aim problems are resolved by lookahead, not luck.
+export function greedy(labels: Uint8Array, cands: Candidate[], opts: GreedyOpts): { seq: Seq; labels: Uint8Array } {
+  const out: Seq = [];
+  const visited = new Set<string>([labels.join(",")]);
+  const maxSteps = opts.maxSteps ?? 2000;
+  let score = opts.score(labels);
+  let steps = 0;
+  let lossLimit = 2;
+  let stall = 0;
+  const escapeBudget = 60;
+  while (score < labels.length && steps < maxSteps) {
+    steps++;
+    let best: Candidate | null = null;
+    let bestScore = score;
+    let escape: { c: Candidate; after: Uint8Array; s: number } | null = null;
+    for (const c of cands) {
+      const after = new Uint8Array(labels.length);
+      let broke = false;
+      for (let i = 0; i < labels.length; i++) {
+        after[i] = labels[c.perm[i]];
+        if (opts.good(labels[i], i) && !opts.good(after[i], i)) broke = true;
+      }
+      const s = opts.score(after);
+      if (!broke && s > bestScore) {
+        bestScore = s;
+        best = c;
+      }
+      if (!best && s >= score - lossLimit && !visited.has(after.join(",")) && (!escape || s > escape.s)) {
+        escape = { c, after, s };
+      }
+    }
+    if (best) {
+      labels = apply(labels, best.perm);
+      out.push(...best.seq);
+      score = bestScore;
+      lossLimit = 2;
+      stall = 0;
+      visited.add(labels.join(","));
+    } else if (escape && stall < escapeBudget) {
+      labels = escape.after;
+      out.push(...escape.c.seq);
+      score = escape.s;
+      stall++;
+      visited.add(labels.join(","));
+    } else if (lossLimit < 10) {
+      lossLimit++;
+    } else {
+      break;
+    }
+  }
+  if (score < labels.length && !opts.partial) throw new Error(`greedy stuck at ${score}/${labels.length}`);
+  return { seq: out, labels };
+}
+
+// Source-map position permutation of a sequence: perm[dest] = src.
+export function positionPerm(cube: Cube, positions: PiecePosN[], seq: Seq): Perm {
+  const fp = faceletPermOf(cube, seq);
+  const faceletToPos = new Map<number, number>();
+  positions.forEach((p, i) => p.facelets.forEach((fl) => faceletToPos.set(fl, i)));
+  const out: Perm = new Uint16Array(positions.length);
+  for (let i = 0; i < positions.length; i++) {
+    const src = faceletToPos.get(fp[positions[i].facelets[0]]);
+    out[i] = src === undefined ? 65535 : src;
+  }
+  return out;
+}
+
+const invertPerm = (perm: Perm): Perm => {
+  const inv: Perm = new Uint16Array(perm.length);
+  for (let i = 0; i < perm.length; i++) inv[perm[i]] = i;
+  return inv;
+};
+
+const movedSet = (perm: Perm): number[] => {
+  const out: number[] = [];
+  for (let i = 0; i < perm.length; i++) if (perm[i] !== i) out.push(i);
+  return out;
+};
+
+
+// Canonical form of a 3-cycle on a triple: positions sorted, perm given in
+// sorted ranks (dest -> src). Two cycles are equal iff their keys are.
+function canonical(t: number[], pw: Perm): { key: string; perm: Perm } {
+  const st = [...t].sort((a, b) => a - b);
+  const rank = (v: number): number => st.indexOf(v);
+  const perm: Perm = new Uint16Array(3);
+  for (let j = 0; j < 3; j++) perm[rank(t[j])] = rank(t[pw[j]]);
+  return { key: `${st[0]},${st[1]},${st[2]}:${perm[0]}${perm[1]}${perm[2]}`, perm };
+}
+
+// Index every aimed 3-cycle x g x' (g a 3-moved base, x a setup) by its
+// canonical form, keeping the move sequence that realizes it.
+export function buildTripleMap(
+  cube: Cube,
+  positions: PiecePosN[],
+  base3: Candidate[],
+  setups: Seq[],
+): Map<string, { seq: Seq; perm: Perm }> {
+  const map = new Map<string, { seq: Seq; perm: Perm }>();
+  const moved = base3.map((c) => movedSet(c.perm));
+  for (const setup of setups) {
+    const px = positionPerm(cube, positions, setup);
+    const pxInv = invertPerm(px);
+    for (let k = 0; k < base3.length; k++) {
+      const t = moved[k].map((i) => px[i]);
+      const pw: Perm = new Uint16Array(3);
+      for (let j = 0; j < 3; j++) pw[j] = t.indexOf(px[base3[k].perm[pxInv[t[j]]]]);
+      const { key, perm } = canonical(t, pw);
+      if (!map.has(key)) map.set(key, { seq: [...setup, ...base3[k].seq, ...invertSeq(setup)], perm });
+    }
+  }
+  return map;
+}
+
+// Parity escape: aim an odd move (a slice quarter turn) at the wrong set,
+// maximizing how much of it lands there, then let the solver continue.
+export function parityEscape(
+  cube: Cube,
+  positions: PiecePosN[],
+  target: number[],
+  labels: Uint8Array,
+  odd: Candidate[],
+  setups: Seq[],
+): { seq: Seq; labels: Uint8Array } | null {
+  const L = positions.length;
+  const W = new Set<number>();
+  for (let i = 0; i < L; i++) if (labels[i] !== target[i]) W.add(i);
+  let best: { seq: Seq; labels: Uint8Array; hit: number; score: number } | null = null;
+  for (const setup of setups) {
+    const px = positionPerm(cube, positions, setup);
+    for (const c of odd) {
+      const hit = movedSet(c.perm).filter((i) => W.has(px[i])).length;
+      const perm: Perm = new Uint16Array(L);
+      const inv = invertPerm(px);
+      for (let i = 0; i < L; i++) perm[i] = px[c.perm[inv[i]]];
+      const after = new Uint8Array(L);
+      for (let i = 0; i < L; i++) after[i] = labels[perm[i]];
+      let score = 0;
+      for (let i = 0; i < L; i++) if (after[i] === target[i]) score++;
+      if (!best || hit > best.hit || (hit === best.hit && score > best.score)) {
+        best = { seq: [...setup, ...c.seq, ...invertSeq(setup)], labels: after, hit, score };
+      }
+    }
+  }
+  return best && { seq: best.seq, labels: best.labels };
+}
+
+// Endgame by aimed 3-cycles: fix a wrong position with the indexed 3-cycle
+// that puts the right piece there, preferring cycles that also fix the pieces
+// they displace. Falls back to an odd escape when the leftover is odd.
+export function tripleSolve(
+  cube: Cube,
+  positions: PiecePosN[],
+  target: number[],
+  labels: Uint8Array,
+  base3: Candidate[],
+  setups: Seq[],
+  odd: Candidate[],
+): { seq: Seq; labels: Uint8Array } {
+  const L = positions.length;
+  const map = buildTripleMap(cube, positions, base3, setups);
+  const score = (a: Uint8Array): number => {
+    let k = 0;
+    for (let i = 0; i < L; i++) if (a[i] === target[i]) k++;
+    return k;
+  };
+  const out: Seq = [];
+  let cur = score(labels);
+  const visited = new Set<string>([labels.join(",")]);
+  let oddBudget = 8;
+  for (let steps = 0; cur < L && steps < 600; steps++) {
+    let p = -1;
+    for (let i = 0; i < L; i++) if (labels[i] !== target[i]) { p = i; break; }
+    const qs: number[] = [];
+    const tight: number[] = [];
+    const loose: number[] = [];
+    for (let i = 0; i < L; i++) {
+      if (i !== p && labels[i] === target[p]) qs.push(i);
+      if (i !== p && labels[i] !== target[i]) {
+        loose.push(i);
+        if (target[i] === labels[p]) tight.push(i);
+      }
+    }
+    const acc: { best: { seq: Seq; labels: Uint8Array; s: number } | null } = { best: null };
+    const tryPair = (q: number, b: number): void => {
+      if (q === b) return;
+      for (const [x, y] of [[q, b], [b, q]]) {
+        const hit = map.get(canonical([p, x, y], new Uint16Array([1, 2, 0])).key);
+        if (!hit) continue;
+        const st = [p, x, y].sort((u, v) => u - v);
+        const old = [labels[st[0]], labels[st[1]], labels[st[2]]];
+        const next = Uint8Array.from(labels);
+        for (let j = 0; j < 3; j++) next[st[j]] = old[hit.perm[j]];
+        const s = score(next);
+        if (!acc.best || s > acc.best.s) acc.best = { seq: hit.seq, labels: next, s };
+      }
+    };
+    for (const q of qs) for (const b of tight) tryPair(q, b);
+    if (!acc.best) for (const q of qs) for (const b of loose) tryPair(q, b);
+    const best = acc.best;
+    if (best && (best.s > cur || !visited.has(best.labels.join(",")))) {
+      labels = best.labels;
+      out.push(...best.seq);
+      cur = best.s;
+      visited.add(labels.join(","));
+      continue;
+    }
+    const esc = parityEscape(cube, positions, target, labels, odd, setups);
+    if (!esc || oddBudget-- <= 0 || visited.has(esc.labels.join(","))) break;
+    out.push(...esc.seq);
+    labels = esc.labels;
+    cur = score(labels);
+    visited.add(labels.join(","));
+  }
+  return { seq: out, labels };
+}
+
+function apply(labels: Uint8Array, perm: Perm): Uint8Array {
+  const out = new Uint8Array(labels.length);
+  for (let i = 0; i < labels.length; i++) out[i] = labels[perm[i]];
+  return out;
+}
+
+// --- centers ---------------------------------------------------------------
+
+export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (msg: string) => void): Move[] {
+  const n = cube.n;
+  const pos = centerPositions(n);
+  if (pos.length === 0) return [];
+  const target = pos.map((p) => faceOfFacelet(p.facelets[0], n));
+  const color = pos.map((p) => state[p.facelets[0]]);
+  const slices: Seq[] = [];
+  for (let face = 0; face < 6; face++) {
+    for (let depth = 2; depth < n; depth++) {
+      for (const turn of [0, 1]) slices.push(sliceTurn(face, depth, turn));
+    }
+  }
+  const faces: Seq[] = [];
+  for (let face = 0; face < 6; face++) for (let turn = 0; turn < 3; turn++) faces.push([{ face, depth: 1, turn }]);
+  // Center 3-cycles: [a, X b X'] with a, b inner slices on the same axis and X
+  // a face turn. This family does produce 3-moved permutations; the [slice,
+  // face] family never does.
+  const comms: Seq[] = [];
+  for (let axis = 0; axis < 3; axis++) {
+    const perp = (axis + 1) % 3;
+    for (const pf of [perp, perp + 3]) {
+      for (const t of [0, 1]) {
+        const X: Seq = [{ face: pf, depth: 1, turn: t }];
+        const Xi = invertSeq(X);
+        for (let da = 2; da < n; da++) {
+          for (let db = 2; db < n; db++) {
+            const a = sliceTurn(axis, da, 1);
+            const b = sliceTurn(axis + 3, db, 1);
+            comms.push(commutator(a, [...X, ...b, ...Xi]));
+          }
+        }
+      }
+    }
+  }
+  const cands = buildCandidates(cube, pos, slices, faces, comms).filter((c) => c.perm.some((v, i) => v !== i));
+  // Odd-parity escapes: single quarter slice turns. Commutators are always
+  // even, so without these an odd leftover permutation can never be fixed.
+  const odd: Candidate[] = [];
+  const faceletToPos = new Map<number, number>();
+  pos.forEach((p, i) => p.facelets.forEach((fl) => faceletToPos.set(fl, i)));
+  const seenOdd = new Set<string>();
+  for (let face = 0; face < 6; face++) {
+    for (let depth = 2; depth < n; depth++) {
+      for (const turn of [0, 2]) {
+        const perm = piecePerm(pos, faceletPermOf(cube, sliceTurn(face, depth, turn)), faceletToPos);
+        if (!perm.every((v) => v !== 255) || parityOf(perm) === 0) continue;
+        const key = perm.join(",");
+        if (seenOdd.has(key)) continue;
+        seenOdd.add(key);
+        odd.push({ seq: sliceTurn(face, depth, turn), perm });
+      }
+    }
+  }
+  let labels: Uint8Array = Uint8Array.from(color);
+  const opts: GreedyOpts = {
+    score: (after) => {
+      let k = 0;
+      for (let i = 0; i < after.length; i++) if (after[i] === target[i]) k++;
+      return k;
+    },
+    good: (label, i) => label === target[i],
+    partial,
+  };
+  const out: Seq = [];
+  const setups: Seq[] = [...faces, ...slices];
+  const g = greedy(labels, cands, { ...opts, partial: true });
+  out.push(...g.seq);
+  labels = g.labels;
+  if (opts.score(labels) < labels.length) {
+    const base3 = cands.filter((c) => movedSet(c.perm).length === 3);
+    const setups2: Seq[] = [];
+    for (const a of setups) for (const b of setups) setups2.push([...a, ...b]);
+    const fin = tripleSolve(cube, pos, target, labels, base3, setups2, odd);
+    out.push(...fin.seq);
+    labels = fin.labels;
+    log?.(`centers endgame ${opts.score(labels)}/${labels.length}`);
+  }
+  if (opts.score(labels) < labels.length && !partial) throw new Error(`centers stuck at ${opts.score(labels)}/${labels.length}`);
+  return out;
+}

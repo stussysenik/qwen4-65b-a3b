@@ -68,15 +68,18 @@ export function faceletAt(x: number, y: number, z: number, nx: number, ny: numbe
   return B * nn + idx(-y, n) * n + idx(-x, n);
 }
 
+// A facelet permutation: 16-bit because 6n^2 exceeds 255 at n >= 7.
+export type Perm = Uint16Array;
+
 // perm[p] = source facelet whose sticker lands at p after a clockwise quarter
 // turn of the outermost `depth` layers of `face`.
-export function quarterPerm(n: number, face: number, depth: number): Uint8Array {
+export function quarterPerm(n: number, face: number, depth: number): Perm {
   const rot = MOVE_ROTATIONS[face];
   const normal = FACE_NORMALS[face];
   const axis = normal[0] !== 0 ? 0 : normal[1] !== 0 ? 1 : 2;
   const h = half(n);
   const total = 6 * n * n;
-  const perm = new Uint8Array(total);
+  const perm: Perm = new Uint16Array(total);
   for (let p = 0; p < total; p++) {
     const w = faceletWorld(p, n);
     const d = h - normal[axis] * w[axis]; // 0 = outermost layer
@@ -97,16 +100,16 @@ export function quarterPerm(n: number, face: number, depth: number): Uint8Array 
   return perm;
 }
 
-export function compose(a: Uint8Array, b: Uint8Array): Uint8Array {
+export function compose(a: Perm, b: Perm): Perm {
   // a after b: out[p] = a[b[p]]
-  const out = new Uint8Array(a.length);
+  const out: Perm = new Uint16Array(a.length);
   for (let i = 0; i < a.length; i++) out[i] = a[b[i]];
   return out;
 }
 
 export class Cube {
   readonly n: number;
-  readonly perms: Map<string, Uint8Array> = new Map();
+  readonly perms: Map<string, Perm> = new Map();
 
   constructor(n: number) {
     if (n < 2) throw new Error("cube size must be >= 2");
@@ -117,7 +120,7 @@ export class Cube {
     return `${face}:${depth}:${turn}`;
   }
 
-  perm(face: number, depth: number, turn: number): Uint8Array {
+  perm(face: number, depth: number, turn: number): Perm {
     const k = this.key(face, depth, turn);
     const cached = this.perms.get(k);
     if (cached) return cached;
@@ -191,6 +194,34 @@ export function cornerPositions(n: number): PiecePosN[] {
 export function edgePositions(n: number): PiecePosN[] {
   if (n < 3) return [];
   return buildPieces(n, false);
+}
+
+export function centerPositions(n: number): PiecePosN[] {
+  const h = half(n);
+  const inner: number[] = [];
+  for (let v = -h + 1; v <= h - 1; v++) inner.push(v);
+  const out: PiecePosN[] = [];
+  for (let axis = 0; axis < 3; axis++) {
+    for (const sign of [1, -1]) {
+      const face = axis === 0 ? (sign > 0 ? R : L) : axis === 1 ? (sign > 0 ? U : D) : sign > 0 ? F : B;
+      const normal = FACE_NORMALS[face];
+      for (const u of inner) {
+        for (const w of inner) {
+          const c: [number, number, number] = [0, 0, 0];
+          c[axis] = sign * h;
+          c[(axis + 1) % 3] = u;
+          c[(axis + 2) % 3] = w;
+          out.push({
+            name: FACE_NAMES[face],
+            coords: c,
+            normals: [normal.slice() as [number, number, number]],
+            facelets: [faceletAt(c[0], c[1], c[2], normal[0], normal[1], normal[2], n)],
+          });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 export function isUDColor(c: number): boolean {

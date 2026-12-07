@@ -10,6 +10,7 @@ export {
   quarterPerm,
   cornerPositions,
   edgePositions,
+  centerPositions,
   findCornerN,
   cornerOrientationN,
   faceletAt as faceletAtN,
@@ -18,3 +19,4 @@ export {
   type StateN,
   type PiecePosN,
 } from "./nxn";
+export * from "./big";
