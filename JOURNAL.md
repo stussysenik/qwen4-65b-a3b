@@ -470,3 +470,10 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - README now lists `any.ts` (size dispatch), names the preset ladder (beginner/casual/pro/WCA, competition mode), plan step-through, replay step buttons and the phone layout, so the feature list matches the committed web app.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- centers greedy cap
+
+- `solveCenters` gave the greedy phase no step limit, so it burned 19254 of 19296 moves (2000-step cap) to reach 91/96 centers; the 3-cycle endgame finished the last 5 in 42 moves. Measured on a fixed 40-move 6x6 scramble: cap 60 reaches 90/96 in 538 moves, the knee before each extra center costs thousands.
+- Capping greedy at 60 steps: centers 19296 -> 602 moves, 9s -> 2s on the same scramble, endgame still 96/96. Full engine suite 66/66 in 328s (was 424s), so every 4x4-7x7 end-to-end solve still passes.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

@@ -462,7 +462,7 @@ export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (
   };
   const out: Seq = [];
   const setups: Seq[] = [...faces, ...slices];
-  const g = greedy(labels, cands, { ...opts, partial: true });
+  const g = greedy(labels, cands, { ...opts, partial: true, maxSteps: 60 });
   out.push(...g.seq);
   labels = g.labels;
   if (opts.score(labels) < labels.length) {
