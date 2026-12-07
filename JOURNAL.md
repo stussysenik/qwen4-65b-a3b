@@ -308,3 +308,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - The 296-move word is state-specific; the durable asset is the recipe. Next step is a general wing-correction pass in the engine with a cached triple table.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- 5x5 wing correction wired into the reduction solver
+
+- `wingfix.ts` now reads the wing permutation from colors in an even gauge (`readWingPerm`: dedge groups matched by color pair, parity fixed by swapping one dedge's assignment), realizes any even permutation as real moves (`permMoves`: decompose into 3-cycles, conjugate a base 3-cycle through the precomputed table), and plans a full fix (`planWingFix`: even-gauge inverse, then dedge swaps for the gauge residual).
+- Composition-order trap: `composeActions(w2, w1)` returns `w1 . w2`; the generator accumulation must be `composeActions(move, action)` to follow real move order. The algebra self-test passed under either order; only tracking the real cube exposed the inversion.
+- Wing parity is NOT invariant on 5x5: outer turns are even on wings, inner slices are odd (measured per depth). An odd residual therefore returns null and `solveBig` takes the existing slice + re-center + re-pair path.
+- `solveBig` uses the wing fix for n=5 after the shadow solve; 5x5 seeds 1-3 now solve end to end (9-39 s, 1811-3189 moves). Engine suite 48/48 green, 13 files.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

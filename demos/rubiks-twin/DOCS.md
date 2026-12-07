@@ -19,8 +19,12 @@ killed after. Commit after every verified step.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
 - Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 pairs on
   seeds 1-3 (bidirectional beam + odd-class escape), 6/7 untested.
-- Reduction: 4x4 solves end to end (`solveBig` = centers + pairing + parity
-  repair + 3x3 shadow), seeds 1-4 green, ~1-1.5 s each.
+- Reduction: 4x4 and 5x5 solve end to end (`solveBig` = centers + pairing +
+  parity repair + 3x3 shadow). 5x5 adds `wingfix.ts`: the exact wing
+  permutation is read from colors in an even gauge, realized as 3-cycles
+  (A24), and the gauge residual is fixed by dedge swaps; an odd residual
+  takes one slice turn + re-pair. 4x4 seeds 1-4 ~1-1.5 s; 5x5 seeds 1-3
+  9-39 s (2755/1811/3189 moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
   enabled for 2/3/4 (the sizes `solveAny` supports), disabled with a reason
   for 5+.

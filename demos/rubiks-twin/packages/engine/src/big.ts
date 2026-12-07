@@ -19,6 +19,7 @@ import {
 } from "./nxn";
 import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED, cornerOrientation, edgeOrientation, type State } from "./core";
 import { solvePhases } from "./solve";
+import { buildWingSolver, planWingFix, type WingSolver } from "./wingfix";
 
 export type Seq = Move[];
 
@@ -856,6 +857,7 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
   // shadow samples one wing and cannot see it), which one odd slice plus a
   // re-reduction toggles.
   const solved = createCube(n);
+  let wingSolver: WingSolver | null = null;
   for (let round = 0; round < 4; round++) {
     const bad = shadowParity(shadowOf(s, n));
     if (log) log(`shadow parity ${bad} round ${round}`);
@@ -875,10 +877,20 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
     }
     if (s.every((v, i) => v === solved[i])) return out;
     if (log) log(`shadow clean but cube unsolved round ${round}`);
-    const of = orientFix(cube, s, log);
-    if (of) {
-      push(of);
-      continue;
+    if (n === 5) {
+      wingSolver ??= buildWingSolver(cube, edgeLibrary(cube));
+      const fix = planWingFix(wingSolver, cube, s);
+      if (fix) {
+        push(fix);
+        if (s.every((v, i) => v === solved[i])) return out;
+        if (log) log(`wing fix left the cube unsolved round ${round}`);
+      } else if (log) log(`wing parity odd round ${round}`);
+    } else {
+      const of = orientFix(cube, s, log);
+      if (of) {
+        push(of);
+        continue;
+      }
     }
     push(sliceTurn(1, 2, 0));
     push(solveCenters(cube, s, false, log));
