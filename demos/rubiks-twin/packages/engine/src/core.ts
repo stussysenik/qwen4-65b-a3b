@@ -89,11 +89,21 @@ function mulT(m: ReadonlyArray<readonly [number, number, number]>, v: readonly [
 }
 
 // perm[p] = source facelet whose color lands at p after the move.
+// A face turn rotates ONLY its own layer; the layer is the set of facelets
+// whose sticker site sits on the plane the face normal points at, so the axis
+// and value are read off the normal and cannot drift from the geometry.
 function buildPerm(face: number): Uint8Array {
   const m = MOVE_ROTATIONS[face];
+  const normal = FACE_NORMALS[face];
+  const axis = normal[0] !== 0 ? 0 : normal[1] !== 0 ? 1 : 2;
+  const layerVal = normal[axis];
   const perm = new Uint8Array(54);
   for (let p = 0; p < 54; p++) {
     const [x, y, z] = faceletWorld(p);
+    if ([x, y, z][axis] !== layerVal) {
+      perm[p] = p; // outside the turning layer: fixed
+      continue;
+    }
     const n = FACE_NORMALS[faceOfFacelet(p)];
     const [x0, y0, z0] = mulT(m, [x, y, z]);
     const [nx0, ny0, nz0] = mulT(m, [n[0], n[1], n[2]]);
