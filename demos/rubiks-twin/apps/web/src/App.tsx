@@ -14,23 +14,81 @@ interface Group {
   moves: Move[];
 }
 
+interface Queued {
+  m: Move;
+  auto: boolean;
+  undo?: boolean;
+}
+
+const TIMES_KEY = "rubiks-twin-times";
+
+function loadTimes(n: number): number[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
+    return all[n] ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTime(n: number, ms: number): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(TIMES_KEY) ?? "{}") as Record<string, number[]>;
+    all[n] = [...(all[n] ?? []), ms];
+    localStorage.setItem(TIMES_KEY, JSON.stringify(all));
+  } catch {
+    // storage is a convenience, never a dependency
+  }
+}
+
+function formatMs(ms: number): string {
+  return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
+}
+
+function averageOf(times: number[], k: number): number | null {
+  if (times.length < k) return null;
+  const w = times.slice(-k).sort((a, b) => a - b).slice(1, -1);
+  return Math.round(w.reduce((s, v) => s + v, 0) / w.length);
+}
+
+function inverse(m: Move): Move {
+  return { face: m.face, depth: m.depth, turn: m.turn === 1 ? 1 : 2 - m.turn };
+}
+
+function Clock({ startedAt, lastMs }: { startedAt: number | null; lastMs: number | null }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (startedAt === null) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 50);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  const ms = startedAt !== null ? now - startedAt : lastMs ?? 0;
+  return <span className="clock">{formatMs(Math.max(0, ms))}</span>;
+}
+
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CubeScene | null>(null);
   const cubeRef = useRef<Cube>(new Cube(3));
   const stateRef = useRef<StateN>(createCube(3));
-  const queueRef = useRef<Move[]>([]);
+  const queueRef = useRef<Queued[]>([]);
   const playingRef = useRef(false);
   const speedRef = useRef(180);
   const sessionRef = useRef(0);
+  const startedAtRef = useRef<number | null>(null);
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
-  const [queued, setQueued] = useState<Move[]>([]);
+  const [queued, setQueued] = useState<Queued[]>([]);
   const [history, setHistory] = useState<Move[]>([]);
   const [solution, setSolution] = useState<Group[] | null>(null);
   const [speed, setSpeed] = useState(180);
   const [message, setMessage] = useState("");
+  const [scrambleText, setScrambleText] = useState("");
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [lastMs, setLastMs] = useState<number | null>(null);
+  const [times, setTimes] = useState<number[]>(() => loadTimes(3));
 
   useEffect(() => {
     speedRef.current = speed;
@@ -50,19 +108,40 @@ export default function App() {
     playingRef.current = true;
     const session = sessionRef.current;
     while (queueRef.current.length > 0 && session === sessionRef.current) {
-      const m = queueRef.current.shift()!;
+      const item = queueRef.current.shift()!;
       setQueued([...queueRef.current]);
-      await sceneRef.current?.animate(m, speedRef.current);
+      await sceneRef.current?.animate(item.m, speedRef.current);
       if (session !== sessionRef.current) break;
-      stateRef.current = cubeRef.current.apply(stateRef.current, m);
+      stateRef.current = cubeRef.current.apply(stateRef.current, item.m);
       setState(stateRef.current);
-      setHistory((h) => [...h, m]);
+      if (item.undo) setHistory((h) => h.slice(0, -1));
+      else setHistory((h) => [...h, item.m]);
+      const solved = stateRef.current.every((v, i) => v === createCube(cubeRef.current.n)[i]);
+      if (!item.auto && startedAtRef.current === null && !solved) {
+        startedAtRef.current = Date.now();
+        setStartedAt(startedAtRef.current);
+        setLastMs(null);
+      }
+      if (startedAtRef.current !== null && solved) {
+        const ms = Date.now() - startedAtRef.current;
+        startedAtRef.current = null;
+        setStartedAt(null);
+        setLastMs(ms);
+        saveTime(cubeRef.current.n, ms);
+        setTimes((t) => [...t, ms]);
+      }
     }
     playingRef.current = false;
   };
 
-  const enqueue = (moves: Move[]): void => {
-    queueRef.current.push(...moves);
+  const enqueue = (moves: Move[], auto = false): void => {
+    queueRef.current.push(...moves.map((m) => ({ m, auto })));
+    setQueued([...queueRef.current]);
+    void pump();
+  };
+
+  const enqueueUndo = (m: Move): void => {
+    queueRef.current.push({ m, auto: true, undo: true });
     setQueued([...queueRef.current]);
     void pump();
   };
@@ -71,6 +150,7 @@ export default function App() {
     sessionRef.current++;
     queueRef.current = [];
     playingRef.current = false;
+    startedAtRef.current = null;
     cubeRef.current = new Cube(size);
     const s = createCube(size);
     stateRef.current = s;
@@ -80,6 +160,10 @@ export default function App() {
     setHistory([]);
     setSolution(null);
     setMessage("");
+    setScrambleText("");
+    setStartedAt(null);
+    setLastMs(null);
+    setTimes(loadTimes(size));
     sceneRef.current?.build(size, s);
   };
 
@@ -96,7 +180,11 @@ export default function App() {
     }
     setSolution(null);
     setMessage("");
-    enqueue(moves);
+    setScrambleText(moves.map(moveNameN).join(" "));
+    startedAtRef.current = null;
+    setStartedAt(null);
+    setLastMs(null);
+    enqueue(moves, true);
   };
 
   const solveNow = (): void => {
@@ -106,12 +194,12 @@ export default function App() {
         const groups = phases.map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
         setSolution(groups);
         setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "");
-        enqueue(groups.flatMap((g) => g.moves));
+        enqueue(groups.flatMap((g) => g.moves), true);
       } else {
         const moves = solveAny(stateRef.current, n);
         setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
         setMessage(moves.length === 0 ? "already solved" : "");
-        enqueue(moves);
+        enqueue(moves, true);
       }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
@@ -121,6 +209,15 @@ export default function App() {
   const stop = (): void => {
     queueRef.current = [];
     setQueued([]);
+    startedAtRef.current = null;
+    setStartedAt(null);
+    setLastMs(null);
+  };
+
+  const undo = (): void => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    enqueueUndo(inverse(last));
   };
 
   const doMove = (face: number, prime: boolean): void => {
@@ -163,6 +260,7 @@ export default function App() {
             <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "reduction solver for 5x5+ is next"}>
               Solve
             </button>
+            <button onClick={undo} disabled={!history.length || busy}>Undo</button>
             <button onClick={stop} disabled={!busy}>Stop</button>
           </div>
           <div className="row">
@@ -171,6 +269,16 @@ export default function App() {
               <input type="range" min={60} max={600} step={20} value={660 - speed} onChange={(e) => setSpeed(660 - Number(e.target.value))} />
             </label>
           </div>
+          <div className="timer">
+            <Clock startedAt={startedAt} lastMs={lastMs} />
+            <div className="stats">
+              <span>best {times.length ? formatMs(Math.min(...times)) : "–"}</span>
+              <span>ao5 {averageOf(times, 5) !== null ? formatMs(averageOf(times, 5)!) : "–"}</span>
+              <span>ao12 {averageOf(times, 12) !== null ? formatMs(averageOf(times, 12)!) : "–"}</span>
+              <span>{times.length} solves</span>
+            </div>
+          </div>
+          {scrambleText && <p className="scramble">{scrambleText}</p>}
           {message && <p className="message">{message}</p>}
 
           <Net state={state} n={n} />
