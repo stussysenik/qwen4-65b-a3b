@@ -23,7 +23,7 @@ export interface Move {
   turn: number; // 0 = cw, 1 = double, 2 = ccw (viewed from the face)
 }
 
-export function moveName(m: Move): string {
+export function moveNameN(m: Move): string {
   const base = m.depth === 1 ? FACE_NAMES[m.face] : m.depth === 2 ? `${FACE_NAMES[m.face]}w` : `${m.depth}${FACE_NAMES[m.face]}w`;
   return base + (m.turn === 1 ? "2" : m.turn === 2 ? "'" : "");
 }

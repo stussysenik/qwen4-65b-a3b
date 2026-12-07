@@ -3,7 +3,7 @@ export * from "./solve";
 export {
   Cube,
   createCube,
-  moveName,
+  moveNameN,
   compose,
   quarterPerm,
   cornerPositions,

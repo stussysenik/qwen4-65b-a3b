@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   Cube, createCube, faceletWorld, quarterPerm, cornerPositions, edgePositions,
-  moveName, U, R, F, D, L, B, type Move,
+  moveNameN, U, R, F, D, L, B, type Move,
 } from "../src/nxn";
 import { PERMS, CORNER_POSITIONS, EDGE_POSITIONS, faceletWorld as coreWorld } from "../src/core";
 
@@ -38,8 +38,8 @@ describe("nxn engine", () => {
   }
 
   it("names wide moves in Singmaster notation", () => {
-    expect(moveName({ face: R, depth: 1, turn: 0 })).toBe("R");
-    expect(moveName({ face: R, depth: 2, turn: 2 })).toBe("Rw'");
-    expect(moveName({ face: R, depth: 3, turn: 1 })).toBe("3Rw2");
+    expect(moveNameN({ face: R, depth: 1, turn: 0 })).toBe("R");
+    expect(moveNameN({ face: R, depth: 2, turn: 2 })).toBe("Rw'");
+    expect(moveNameN({ face: R, depth: 3, turn: 1 })).toBe("3Rw2");
   });
 });
