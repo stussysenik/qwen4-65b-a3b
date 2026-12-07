@@ -423,3 +423,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 6x6's ~23k moves versus 7x7's ~5k shows move count depends on how many 3-cycles the residual needs, not on n alone; shortening the conjugated library words is the next lever.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- 3D view follows the state
+
+- The three.js scene only recolored on a full `build` (reset, replay); the per-move path animated the layer and never called `setStickers`, so after a scramble the 3D cube still showed the old colors while the 2D net and the state moved on. Fixed: `pump` recolors after each applied move, and the instant-apply path for >300-move solutions does too.
+- Move-count measurement on 6x6 (scratch probe, not committed): centers ~19k of ~23k moves, pairing ~3k. Centers are the optimization target, not the wing fix.
+- The same probe found a 6x6 scramble (wide depth 1..3) that exhausts all four reduction rounds and throws "reduction left the cube unsolved" after ~650 s. Recorded on the board; the passing test only covers depths up to n-1.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

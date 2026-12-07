@@ -52,11 +52,15 @@ killed after. Commit after every verified step.
   never mix into the session list.
 
 **Resume here:**
-1. Move count is the main weak spot: each 3-cycle is a conjugated library
-   word, so 6x6 solutions run ~23k moves and 7x7 ~5k. Fewer/shorter
-   generators or a smarter 3-cycle decomposition is the lead.
-2. README refresh; owner yes before any push/deploy.
-3. Feature queue: a full F2L trainer is the natural next trainer step (30 of
+1. Move count is the main weak spot. Measured on 6x6 seed-1 style scramble:
+   centers ~19k of ~23k moves, pairing ~3k; the wing fix is minor. Shorter
+   center commutators are the lead.
+2. A 6x6 scramble with depth-1..3 wide moves exhausted all four reduction
+   rounds and threw `reduction left the cube unsolved` (probe, 649 s). The
+   passing test uses depths up to n-1; this one shows the repair loop is not
+   guaranteed. Reproduce with a fixed seed before changing the loop.
+3. README refresh; owner yes before any push/deploy.
+4. Feature queue: a full F2L trainer is the natural next trainer step (30 of
    the standard cases are gated in so far).
 
 ## Tasks

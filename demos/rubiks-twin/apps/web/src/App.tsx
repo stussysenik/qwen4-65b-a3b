@@ -306,6 +306,7 @@ export default function App() {
       if (session !== sessionRef.current) break;
       stateRef.current = cubeRef.current.apply(stateRef.current, item.m);
       setState(stateRef.current);
+      sceneRef.current?.setStickers(stateRef.current);
       if (item.undo) setHistory((h) => h.slice(0, -1));
       else setHistory((h) => [...h, item.m]);
       if (coachRef.current && cubeRef.current.n === 3) {
@@ -478,6 +479,7 @@ export default function App() {
           setQueued([]);
           stateRef.current = cubeRef.current.applyAll(snapshot, moves);
           setState(stateRef.current);
+          sceneRef.current?.setStickers(stateRef.current);
           startedAtRef.current = null;
           setStartedAt(null);
           setMessage(`solution applied (${moves.length} moves, too long to animate)`);
