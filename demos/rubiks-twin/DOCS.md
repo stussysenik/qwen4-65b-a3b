@@ -13,7 +13,7 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `7081b39`):**
+**State as of 2026-12-07 (tip `2ffd5b9` + this entry):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).

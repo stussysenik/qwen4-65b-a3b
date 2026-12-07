@@ -151,3 +151,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - `orientFix` (oriented wing target, midge excluded) misses on 5x5, so the flip repair is parked with the parity problem, not solved.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — speedcubing layer in the web app
+
+- Web app now behaves like a speedcubing timer: WCA inspection (15 s, +2 over 15, DNF over 17) controlled by Space, a smart timer that starts on the first user move and stops on solved, best/ao5/ao12 persisted per cube size, +2/DNF/delete/clear on the last solve, a times chart, and DNF-aware averages (DNF sorts as worst and is trimmed like WCA).
+- Playability: all sizes 2..7 offered; move pad with a layer-depth slider so inner slices are reachable without a keyboard; WCA-style scramble lengths; Hint shows the solution without playing it; Undo pops history; Replay scrubs history by inverse-applying the tail to the live state (view-only).
+- Coach mode re-runs the proven 3x3 phase solver after every move and shows the remaining phases live.
+- 5x5 parity is a parity wall, not a tuning knob: a flipped dedge is an ODD wing permutation, every center-preserving library move is even per orbit, so no conjugate can fix it. A bidirectional beam over wide moves (width 2000, depth 13+13, facelet-Hamming rank) also misses: the rank traps the search in center-scrambled basins (min distance plateaus at 4 from depth 7 on both sides). The fixer needs an odd slice plus center restoration, and probably exceeds 26 moves.
+- Verification: engine suite 34 passed; web build green.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
