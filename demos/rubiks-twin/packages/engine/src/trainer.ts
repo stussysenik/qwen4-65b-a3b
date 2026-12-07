@@ -288,6 +288,18 @@ const F2L: Array<[string, string]> = [
   ["F2L joined front", "U' F' U2 F U' F' U F"],
   ["F2L corner top edge front", "U R U' R' U' F' U F"],
   ["F2L corner top edge right", "U' F' U F U R U' R'"],
+  ["F2L corner slot edge top", "U' R U R' U R U R'"],
+  ["F2L corner slot edge top front", "U F' U' F U' F' U' F"],
+  ["F2L split pair right", "R U' R' U R U R'"],
+  ["F2L split pair front", "F' U F U' F' U' F"],
+  ["F2L split pair right 2", "R U' R' U' R U R'"],
+  ["F2L split pair front 2", "F' U F U F' U' F"],
+  ["F2L U2 right", "U2 R U R' U R U' R'"],
+  ["F2L U2 front", "U2 F' U' F U' F' U F"],
+  ["F2L corner slot insert", "R U2 R2 F R F'"],
+  ["F2L corner slot insert front", "F' U2 F2 R' F' R"],
+  ["F2L double right", "R U' R' U2 R U' R'"],
+  ["F2L double front", "F' U F U2 F' U F"],
 ];
 
 export const F2L_CASES: DrillEntry[] = F2L.map(([name, alg]) => ({ name, alg }));

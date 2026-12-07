@@ -387,3 +387,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Web: the Drill picker now derives its optgroups from the cases themselves and includes the F2L subsets (pair in U / split / in slot); the drill flow needed no change because a case is the alg's inverse from solved, so applying the alg still ends solved.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- F2L grown to 26 cases
+
+- 12 more candidate F2L algs, all accepted by `buildF2L`; no new duplicates. The set is 26 distinct cases (from 14), split across pair-in-U, split and pair-in-slot.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
