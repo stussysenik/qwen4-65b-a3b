@@ -22,3 +22,5 @@ export {
 export * from "./big";
 export * from "./trainer";
 export * from "./scramble";
+export * from "./tetra";
+export * from "./pyraminx";

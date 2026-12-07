@@ -525,3 +525,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Two test bugs learned in the process: same-type pieces permute, so sticker orbits are coarser than pieces (the invariant to assert is piece preservation, not orbit fullness); and `pos.map((o) => ...)` shadows the index -- `target[o]` was undefined where `target[idx]` was meant.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- Pyraminx solver
+
+- `pyraminx.ts`: the piece layout is derived from the move signatures, then two exact coordinates are built -- edge permutation x flips (46,080 slots) and center twists (81). A BFS over the product gives exact distances; the descent is therefore optimal in big turns.
+- The tips are finished last with tip turns, which cannot disturb edges or centers.
+- Derived and printed by the test: the (edges, centers) quotient is 933,120 states with max depth 11 -- exactly 11,520 x 81, so centers are uncoupled from edges.
+- Worst solution over 40 seeded scrambles: 12 moves (11 big + tip fix). Roundtrip, inverse roundtrip, and per-move distance-1 checks all green.
+- The bug that cost a turn: `Tetra.apply` is `out[i] = state[p[i]]`, so stickers land at `p^-1`, not `p`. The edge target and flip tables were built with the forward map; centers twist with the forward map by derivation. The end-to-end per-move test is the gate that catches this class.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
