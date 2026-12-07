@@ -13,7 +13,7 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `a41504d` + this entry):**
+**State as of 2026-12-07 (tip `1d0a8b3` + this entry):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
@@ -58,9 +58,18 @@ killed after. Commit after every verified step.
 2. A 6x6 scramble with depth-1..3 wide moves exhausted all four reduction
    rounds and threw `reduction left the cube unsolved` (probe, 649 s). The
    passing test uses depths up to n-1; this one shows the repair loop is not
-   guaranteed. Reproduce with a fixed seed before changing the loop.
-3. README refresh; owner yes before any push/deploy.
-4. Feature queue: a full F2L trainer is the natural next trainer step (30 of
+   guaranteed. A traced run (scratch test, deleted) shows why: right after
+   `solveCenters` the shadow parity is already `3` (OLL flip + edge/corner
+   permutation mismatch) and slice-turn repairs never change it, while
+   `planWingFix`'s odd list just flips between `[1]` and `[0,1]`. The repair
+   loop fixes wing parity but never targets the shadow parity.
+3. Web trainer now has difficulty presets (beginner/casual/pro/wca), named
+   move hints + color legend, plan step-through (chips jump, `‹ ›` step, play
+   rest), replay step buttons, and a phone layout (bottom-half panel, net
+   fits, 44px targets). Visual check in a browser is owner-side (no
+   chrome-devtools on this box).
+4. README refresh; owner yes before any push/deploy.
+5. Feature queue: a full F2L trainer is the natural next trainer step (30 of
    the standard cases are gated in so far).
 
 ## Tasks
@@ -102,3 +111,8 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 exact wing pair-sort, per-orbit bases: pairs 4x4..7x7 — this commit
 - [x] 2026-12-07 exact two-dedge block swap for shadow parity (replaces the beam) — this commit
 - [x] 2026-12-07 7x7 wing parity: orbit-0 classic word + orbit-1 layer-3 toggle, web Solve gate at n <= 7
+- [x] 2026-12-07 3D view recolors on every applied move (play path + instant path) — `d8a078f`
+- [x] 2026-12-07 scramble resets first: the notation matches the cube, no queue pile-up — `c0683a2`
+- [x] 2026-12-07 difficulty presets (beginner/casual/pro/wca), hints legend, competition gating, plan step-through, replay steps — `b790bf5`
+- [x] 2026-12-07 mobile layout: 100dvh, bottom-half panel, net fits its container, 44px tap targets — `1d0a8b3`
+- [ ] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops
