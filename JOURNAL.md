@@ -497,3 +497,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - PLL measured: 21 entries, 21 gated, 0 rejected. With OLL 57/57 and F2L at all 41 standard cases, every trainer set is complete.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- random-state scrambles, next-puzzle spec
+
+- `scramble.ts`: WCA-style random-state scrambles for 2x2/3x3. A uniform legal state is sampled over the cube invariants (corner twist sum 0 mod 3, edge flip sum even under the Singmaster UD/FB reference, corner/edge permutation parities equal), solved with the existing solvers, and inverted. `simplifyMoves` merges adjacent same-layer turns.
+- The first inversion was wrong -- `(3 - turn) % 3` maps turn 0 to itself; the correct inverse is `(2 - turn) % 3`. The scramble roundtrip test caught it before the suite.
+- Web Scramble uses random-state for sizes 2 and 3, move scrambles for 4x4+.
+- Full engine suite: 16 files, 71 tests, exit 0. Web build and workspace typecheck green.
+- `docs/pyraminx-spec.md`: the next puzzle family. Plan is a `Solid` seam over the existing geometry-derived move tables, Pyraminx first; the web scene is cube-only (`scene.ts:104`), so it also needs a solid-driven mesh builder. New `docs/` folder for durable specs; owner can veto the layout.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

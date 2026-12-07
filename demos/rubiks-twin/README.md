@@ -13,8 +13,10 @@ timer, sessions, drills and a blindfold mode.
   - `any.ts` - `solveAny`: size dispatch to the right solver
   - `big.ts` - big-cube reduction: centers, edge pairing, parity, shadow
   - `wingfix.ts` - wing permutation algebra, parity words, the exact pair-sort
+  - `scramble.ts` - random-state scrambles (2x2/3x3): uniform legal state, solved and inverted
   - `trainer.ts` - alg parser plus the gated OLL/PLL/F2L drill sets
 - `apps/web/` - Vite + React + three.js app (scene, 2D net, timer, drills)
+- `docs/` - durable specs (next: `pyraminx-spec.md`)
 
 ## Commands
 
@@ -32,6 +34,8 @@ Single test file: `cd packages/engine && pnpm exec vitest run test/<file>.test.t
 ## Features
 
 - Playable 2x2 through 7x7 with wide moves, a move pad and a 2D net.
+- Random-state scrambles for 2x2/3x3 (WCA convention), move scrambles for 4x4+
+  until their state spaces get a sampler.
 - Solvers: 2x2 (IDA* over corner PDBs), 3x3 (layer by layer), 4x4-7x7
   (reduction: centers, exact edge pairing, parity repair, 3x3 shadow).
 - Difficulty presets (beginner, casual, pro, WCA) with per-parameter overrides:
@@ -42,8 +46,8 @@ Single test file: `cd packages/engine && pnpm exec vitest run test/<file>.test.t
 - Timer with WCA inspection (+2 / DNF), per-size sessions, ao5/ao12/ao50/ao100,
   named sessions, export/import, replay with a scrubber and step buttons,
   times chart.
-- Trainer: OLL (57), PLL and F2L drills, each offered only after the engine
-  proves the alg legal; per-case times.
+- Trainer: OLL (57/57), PLL (21/21) and F2L (all 41 standard cases) drills,
+  each offered only after the engine proves the alg legal; per-case times.
 - Blindfold mode (covered view, separate BLD times), coach mode, custom colors.
 - Phone layout: `100dvh` with safe-area padding, the side panel stacks under the
   viewport, the net fits its container, and coarse pointers get 44px targets.

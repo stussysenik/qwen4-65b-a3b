@@ -254,8 +254,9 @@ export function isUDColor(c: number): boolean {
   return c === U || c === D;
 }
 
-// Same geometric Z3 cocycle as core.ts, invariant to facelet order.
-export function cornerOrientationN(state: StateN, p: PiecePosN): number {
+// The corner's three facelets in the order seen from outside the cube: the
+// cyclic order a twist is measured against, same for every convex corner.
+export function cornerCycle(p: PiecePosN): number[] {
   const [n0, n1, n2] = p.normals;
   const d: [number, number, number] = [n0[0] + n1[0] + n2[0], n0[1] + n1[1] + n2[1], n0[2] + n1[2] + n2[2]];
   const crossDot = (a: number, b: number): number => {
@@ -266,7 +267,12 @@ export function cornerOrientationN(state: StateN, p: PiecePosN): number {
       (na[0] * nb[1] - na[1] * nb[0]) * d[2]
     );
   };
-  const cyc = crossDot(0, 1) > 0 ? [0, 1, 2] : [0, 2, 1];
+  return crossDot(0, 1) > 0 ? [0, 1, 2] : [0, 2, 1];
+}
+
+// Same geometric Z3 cocycle as core.ts, invariant to facelet order.
+export function cornerOrientationN(state: StateN, p: PiecePosN): number {
+  const cyc = cornerCycle(p);
   let udFacelet = -1, udSticker = -1;
   for (let c = 0; c < 3; c++) {
     const fi = cyc[c];

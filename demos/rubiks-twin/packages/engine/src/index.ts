@@ -21,3 +21,4 @@ export {
 } from "./nxn";
 export * from "./big";
 export * from "./trainer";
+export * from "./scramble";

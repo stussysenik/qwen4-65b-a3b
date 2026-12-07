@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  buildDrill, buildF2L, Cube, createCube, F2L_CASES, moveNameN, OLL_CASES, PLL_CASES, solveAny, solvePhases, codeToMove,
+  buildDrill, buildF2L, Cube, createCube, F2L_CASES, moveNameN, OLL_CASES, PLL_CASES, randomScramble, solveAny, solvePhases, codeToMove,
   type DrillCase, type Move, type StateN,
 } from "@rubiks/engine";
 import { CubeScene, DEFAULT_STICKER } from "./scene";
@@ -517,6 +517,14 @@ export default function App() {
 
   const scramble = (): void => {
     reset(n);
+    if (n === 2 || n === 3) {
+      // WCA uses random-state scrambles for the small cubes: solve a uniform
+      // random state and hand back the inverse.
+      const moves = randomScramble(n);
+      setScrambleText(moves.map(moveNameN).join(" "));
+      enqueue(moves, true);
+      return;
+    }
     const moves: Move[] = [];
     let last = -1;
     const maxDepth = Math.min(2, n - 1);

@@ -154,7 +154,7 @@ interface GreedyOpts {
 }
 
 // Parity of a permutation: 1 when it is an odd number of transpositions.
-export function parityOf(perm: Perm): number {
+export function parityOf(perm: ArrayLike<number>): number {
   const seen = new Uint8Array(perm.length);
   let odd = 0;
   for (let i = 0; i < perm.length; i++) {

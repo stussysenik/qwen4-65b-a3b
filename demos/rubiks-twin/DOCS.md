@@ -13,7 +13,7 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `1d0a8b3` + this entry):**
+**State as of 2026-12-07 (tip = `git log -1`):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
@@ -40,6 +40,11 @@ killed after. Commit after every verified step.
   best/ao5/ao12/ao50/ao100/mean persisted per size, +2/DNF/delete/clear on the
   last solve, times chart, move pad with layer depth, undo, replay scrubber,
   coach mode (live 3x3 phase hints), keyboard moves.
+- Random-state scrambles for 2x2/3x3 (`scramble.ts`): a uniform legal state is
+  sampled directly over the cube invariants (corner twist sum 0 mod 3, edge
+  flip sum even, permutation parities equal), solved, and inverted; the web
+  Scramble button uses it for sizes 2 and 3 (WCA convention), move scrambles
+  for the big cubes.
 - Blindfold mode: the 3D view and net are covered while the clock runs;
   blind times live in a separate per-size list (`<n>:bld`).
 - Time lists export to / import from `rubiks-twin-times.json`.
@@ -74,7 +79,10 @@ killed after. Commit after every verified step.
    fits, 44px targets). Visual check in a browser is owner-side (no
    chrome-devtools on this box).
 4. README refresh; owner yes before any push/deploy.
-5. Feature queue: none carried over.
+5. Feature queue: the next puzzle family. Spec written at
+   `docs/pyraminx-spec.md` (Pyraminx first; the `Solid` seam also fits Skewb
+   and Megaminx, Square-1 needs its own). The `docs/` folder is new: durable
+   specs live there, the board stays the ledger. Owner can veto the layout.
 
 ## Tasks
 
@@ -122,3 +130,5 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 mobile layout: 100dvh, bottom-half panel, net fits its container, 44px tap targets — `1d0a8b3`
 - [x] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops (superseded: per-size measured `shadowFlipWord` on the flip-bit branch, 6-round repair) — `a9fdc80`
 - [x] 2026-12-07 F2L trainer: all 41 standard cases gated (65 distinct cases; the rest of the wiki sheet's algs dedupe to existing ones) — this commit
+- [x] 2026-12-07 random-state scrambles for 2x2/3x3 (uniform legal state, solved and inverted), wired into the web Scramble button — this commit
+- [ ] 2026-12-07 next puzzle family: Pyraminx spec at `docs/pyraminx-spec.md`, then the `Solid` generalization + tetrahedron engine
