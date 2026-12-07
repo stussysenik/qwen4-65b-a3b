@@ -58,7 +58,12 @@ killed after. Commit after every verified step.
    the start -- no single library move lowers the 12/36 mismatch, so the
    residual is a local minimum for greedy descent too. Next lead: exact
    meet-in-the-middle over DEDUPED wing permutations (many library moves
-   share one wing perm), not heuristic search.
+   share one wing perm), not heuristic search. MITM result 2026-12-07
+   (seed 1): 2569 moves dedupe to 1525 distinct wing perms; the exact 2+2
+   MITM (2.1M forward entries, hash collisions verified out) finds NO
+   4-move solution, so a fix needs 5+ library moves. Next leads: solve the
+   wing piece permutation directly (cycle-structure greedy or
+   Schreier-Sims over the 24 wings) instead of label matching.
    The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
    does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).

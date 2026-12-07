@@ -273,3 +273,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Scratch test deleted; DOCS resume item updated.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - exact wing MITM: no 4-move fix
+
+- Deduped the 5x5 edge library by wing permutation: 2569 moves collapse to 1525 distinct wing perms, so the search space is far smaller than the raw library suggests.
+- Exact 2+2 meet-in-the-middle on the seed-1 residual: 2.1M forward entries; the backward scan produced 2308 32-bit hash collisions, each verified exactly and rejected -- no true 4-move word maps the residual to the target.
+- So the parity fix needs 5+ library moves; heuristic search (beam, descent) failed there for aim reasons, so the next lead is solving the wing PIECE permutation directly (cycle-structure greedy or Schreier-Sims over the 24 wings).
+- Scratch test deleted; DOCS resume item updated.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
