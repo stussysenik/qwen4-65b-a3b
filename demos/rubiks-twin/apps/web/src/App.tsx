@@ -139,7 +139,7 @@ export default function App() {
   });
 
   const busy = queued.length > 0;
-  const solvable = n <= 3;
+  const solvable = n === 2 || n === 3 || n === 4;
 
   return (
     <div className="app">
@@ -160,7 +160,7 @@ export default function App() {
         <aside>
           <div className="row">
             <button onClick={scramble}>Scramble</button>
-            <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "reduction solver for 4x4+ is next"}>
+            <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "reduction solver for 5x5+ is next"}>
               Solve
             </button>
             <button onClick={stop} disabled={!busy}>Stop</button>
@@ -202,7 +202,7 @@ export default function App() {
             Keys: U R F D L B, hold Shift for prime. Drag to orbit, scroll to zoom.
           </p>
           <p className="hint muted">
-            {n === 2 || n === 3 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for big cubes is next.`}
+            {n <= 4 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver for big cubes is next.`}
           </p>
         </aside>
       </main>
