@@ -445,3 +445,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Replay gained `‹ ›` step buttons around the timeline slider.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- mobile layout
+
+- Web app made phone-shaped: `100dvh` with safe-area padding, the side panel becomes the scrolling bottom half under 760px, the 2D net canvas caps at the container width (inline `max-width: 100%`, `height: auto`) instead of spilling out at 6x6/7x7, and coarse-pointer devices get 44px tap targets with wrapping size/pad rows.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

@@ -23,7 +23,10 @@ export function Net({ state, n, colors, theme }: { state: StateN; n: number; col
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
+    // Never spill out of the side panel on a phone: shrink to fit, keep the
+    // drawing's aspect ratio (the attribute size carries it).
+    canvas.style.maxWidth = "100%";
+    canvas.style.height = "auto";
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = theme === "light" ? "#f6f7f9" : "#0d0f12";
