@@ -232,6 +232,23 @@ const OLL: Array<[string, string]> = [
   ["OLL 53", "l' U2 L U L' U' L U L' U l"],
   ["OLL 54", "r U2 R' U' R U R' U' R U' r'"],
   ["OLL 57", "R U R' U' M' U R U' r'"],
+  ["OLL 1", "R U2 R2 F R F' U2 R' F R F'"],
+  ["OLL 2", "F R U R' U' F' f R U R' U' f'"],
+  ["OLL 3", "f R U R' U' f' U' F R U R' U' F'"],
+  ["OLL 4", "f R U R' U' f' U F R U R' U' F'"],
+  ["OLL 12", "F R U R' U' F' U F R U R' U' F'"],
+  ["OLL 18", "r U R' U R U2 r2 U' R U' R' U2 r"],
+  ["OLL 20", "M U R U R' U' M2 U R U' r'"],
+  ["OLL 29", "R U R' U' R U' R' F' U' F R U R'"],
+  ["OLL 30", "F R' F R2 U' R' U' R U R' F2"],
+  ["OLL 34", "R U R2 U' R' F R U R U' F'"],
+  ["OLL 35", "R U2 R2 F R F' R U2 R'"],
+  ["OLL 36", "L' U' L U' L' U L U L F' L' F"],
+  ["OLL 41", "R U R' U R U2 R' F R U R' U' F'"],
+  ["OLL 42", "R' U' R U' R' U2 R F R U R' U' F'"],
+  ["OLL 47", "F' L' U' L U L' U' L U F"],
+  ["OLL 55", "R U2 R2 U' R U' R' U2 F R F'"],
+  ["OLL 56", "r U r' U R U' R' U R U' R' r U' r'"],
 ];
 
 export const OLL_CASES: DrillEntry[] = OLL.map(([name, alg]) => ({ name, alg }));

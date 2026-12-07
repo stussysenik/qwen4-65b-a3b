@@ -352,3 +352,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - 7x7 seed 1, 50-move scramble: solved in 14 s after two restarts; regression test added.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- OLL set complete (57/57 verified)
+
+- OLL grew from 40 to all 57 cases; every alg is accepted by the drill gate (centers + F2L intact, LL pieces only, inverse roundtrip, distinct modulo AUF).
+- 18 candidates were probed in one buildDrill call: 17 accepted, OLL 32 rejected because it is the same case as the existing "OLL W" entry.
+- The gate does the verification, so a misremembered alg cannot enter the set.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
