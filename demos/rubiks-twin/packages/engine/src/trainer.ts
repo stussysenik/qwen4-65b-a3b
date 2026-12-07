@@ -266,3 +266,121 @@ const OLL: Array<[string, string]> = [
 ];
 
 export const OLL_CASES: DrillEntry[] = OLL.map(([name, alg]) => ({ name, alg }));
+
+// F2L algs for the front-right slot. Same rule as OLL/PLL: these are
+// candidates, and only the ones buildF2L accepts are offered.
+const F2L: Array<[string, string]> = [
+  ["F2L right insert", "R U R'"],
+  ["F2L front insert", "F' U' F"],
+  ["F2L right split", "R U' R'"],
+  ["F2L front split", "F' U F"],
+  ["F2L U right", "U R U' R'"],
+  ["F2L U front", "U' F' U F"],
+  ["F2L right pair", "U' R U R'"],
+  ["F2L front pair", "U F' U' F"],
+  ["F2L edge out right", "R U R' U' R U R'"],
+  ["F2L edge out front", "F' U' F U F' U' F"],
+  ["F2L corner out right", "R U' R' U R U' R'"],
+  ["F2L corner out front", "F' U F U' F' U F"],
+  ["F2L slot flip right", "R U' R' U R U' R' U R U' R'"],
+  ["F2L slot flip front", "F' U F U' F' U F U' F' U F"],
+  ["F2L joined top", "U R U2 R' U R U' R'"],
+  ["F2L joined front", "U' F' U2 F U' F' U F"],
+  ["F2L corner top edge front", "U R U' R' U' F' U F"],
+  ["F2L corner top edge right", "U' F' U F U R U' R'"],
+];
+
+export const F2L_CASES: DrillEntry[] = F2L.map(([name, alg]) => ({ name, alg }));
+
+// F2L drills: a case is legal when the alg brings the front-right pair home
+// while the cross and the other three pairs stay solved. The last layer is
+// allowed to move -- real F2L algs use it -- so only non-LL pieces are checked.
+// The FR slot is fixed (no y-rotation equivalence); names are labels.
+export function buildF2L(entries: readonly DrillEntry[]): DrillBuild {
+  const cube = new Cube(3);
+  const solved = createCube(3);
+  const same = (a: StateN, b: StateN): boolean => a.every((v, i) => v === b[i]);
+  const keyOf = (s: StateN): string => {
+    let best = "";
+    let t = s;
+    for (let k = 0; k < 4; k++) {
+      const str = Array.from(t).join(",");
+      if (k === 0 || str < best) best = str;
+      t = cube.apply(t, { face: 0, depth: 1, turn: 0 });
+    }
+    return best;
+  };
+  const solvedKey = keyOf(solved);
+  const isLL = (fl: number): boolean => Math.floor(fl / 9) === 0;
+  const slotCorner = CORNER_POSITIONS.find((p) => p.facelets.every((fl) => [3, 2, 1].includes(Math.floor(fl / 9))))!;
+  const slotEdge = EDGE_POSITIONS.find((p) => p.facelets.every((fl) => [2, 1].includes(Math.floor(fl / 9))))!;
+  // Which position holds this piece, matched by the multiset of its colors.
+  const locate = (s: StateN, positions: ReadonlyArray<{ facelets: readonly number[] }>, home: { facelets: readonly number[] }): number => {
+    const want = home.facelets.map((fl) => SOLVED[fl]).sort().join(",");
+    for (let p = 0; p < positions.length; p++) {
+      const have = positions[p].facelets.map((fl) => s[fl]).sort().join(",");
+      if (have === want) return p;
+    }
+    throw new Error("piece not found");
+  };
+  const check = (s: StateN): string | null => {
+    for (let f = 0; f < 6; f++) if (s[f * 9 + 4] !== SOLVED[f * 9 + 4]) return `center ${"URFDLB"[f]} moved`;
+    for (const p of [...CORNER_POSITIONS, ...EDGE_POSITIONS]) {
+      if (p.facelets.some(isLL)) continue;
+      // The target slot is what the alg is for: it is allowed to move it.
+      if (p === slotCorner || p === slotEdge) continue;
+      if (p.facelets.some((i) => s[i] !== SOLVED[i])) return "piece outside the last layer moved";
+    }
+    return null;
+  };
+  const cases: DrillCase[] = [];
+  const rejected: DrillBuild["rejected"] = [];
+  const byKey = new Map<string, string>();
+  for (const entry of entries) {
+    let moves: Move[];
+    try {
+      moves = parseAlg(entry.alg);
+    } catch (e) {
+      rejected.push({ name: entry.name, why: `parse: ${(e as Error).message}` });
+      continue;
+    }
+    const why = check(cube.applyAll(solved, moves));
+    if (why !== null) {
+      rejected.push({ name: entry.name, why });
+      continue;
+    }
+    const inv = [...moves].reverse().map(invert);
+    const caseState = cube.applyAll(solved, inv);
+    if (!same(cube.applyAll(caseState, moves), solved)) {
+      rejected.push({ name: entry.name, why: "roundtrip failed" });
+      continue;
+    }
+    const pairHome = (s: StateN): boolean =>
+      [slotCorner, slotEdge].every((p) => p.facelets.every((fl) => s[fl] === SOLVED[fl]));
+    if (pairHome(caseState)) {
+      rejected.push({ name: entry.name, why: "pair already solved" });
+      continue;
+    }
+    const us = (k: number): Move[] => Array.from({ length: k }, () => ({ face: 0, depth: 1, turn: 0 }));
+    let key = "";
+    for (let b = 0; b < 4; b++) {
+      for (let a = 0; a < 4; a++) {
+        const str = Array.from(cube.applyAll(solved, [...us(b), ...inv, ...us(a)])).join(",");
+        if (key === "" || str < key) key = str;
+      }
+    }
+    const dup = byKey.get(key);
+    if (dup !== undefined) {
+      rejected.push({ name: entry.name, why: `same case as ${dup}` });
+      continue;
+    }
+    byKey.set(key, entry.name);
+    const inU = (piece: number, positions: ReadonlyArray<{ facelets: readonly number[] }>): boolean =>
+      positions[piece].facelets.some(isLL);
+    const c = inU(locate(caseState, CORNER_POSITIONS, slotCorner), CORNER_POSITIONS);
+    const e = inU(locate(caseState, EDGE_POSITIONS, slotEdge), EDGE_POSITIONS);
+    const subset = c && e ? "F2L pair in U" : c || e ? "F2L pair split" : "F2L pair in slot";
+    cases.push({ name: entry.name, alg: entry.alg, moves, caseState, key, subset });
+  }
+  return { cases, rejected };
+}

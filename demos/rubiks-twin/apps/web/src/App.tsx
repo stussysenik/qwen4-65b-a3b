@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  buildDrill, Cube, createCube, moveNameN, OLL_CASES, PLL_CASES, solveAny, solvePhases, codeToMove,
+  buildDrill, buildF2L, Cube, createCube, F2L_CASES, moveNameN, OLL_CASES, PLL_CASES, solveAny, solvePhases, codeToMove,
   type DrillCase, type Move, type StateN,
 } from "@rubiks/engine";
 import { CubeScene, DEFAULT_STICKER } from "./scene";
@@ -57,8 +57,10 @@ function loadColors(): number[] {
 }
 
 // The drill set is gated once at module load: only algs the engine proved legal
-// last-layer cases are offered, so a wrong remembered alg can never be drilled.
-const DRILL_CASES: DrillCase[] = buildDrill([...PLL_CASES, ...OLL_CASES]).cases;
+// are offered (last-layer cases for OLL/PLL, cross-and-other-pairs intact for
+// F2L), so a wrong remembered alg can never be drilled.
+const DRILL_CASES: DrillCase[] = [...buildDrill([...PLL_CASES, ...OLL_CASES]).cases, ...buildF2L(F2L_CASES).cases];
+const DRILL_SUBSETS: string[] = [...new Set(DRILL_CASES.map((c) => c.subset))];
 
 const DRILL_KEY = "rubiks-twin-drill";
 const NAMES_KEY = "rubiks-twin-session-names";
@@ -743,7 +745,7 @@ export default function App() {
             <label className="speed">
               Drill
               <select value={drillPick} onChange={(e) => setDrillPick(e.target.value)}>
-                {["OLL edges", "OLL corners", "PLL corners", "PLL edges"].map((subset) => (
+                {DRILL_SUBSETS.map((subset) => (
                   <optgroup key={subset} label={subset}>
                     {DRILL_CASES.filter((c) => c.subset === subset).map((c) => (
                       <option key={c.name} value={c.name}>{c.name}</option>

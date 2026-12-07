@@ -42,10 +42,11 @@ killed after. Commit after every verified step.
 - Time lists export to / import from `rubiks-twin-times.json`.
 - Algorithm trainer: `buildDrill` in the engine only offers an alg after the
   engine proves it a legal last-layer case (F2L intact, LL pieces, inverse
-  roundtrip, distinct modulo AUF); `parseAlg` reads WCA notation on n x n.
-  The web app has a Drill panel: pick a PLL or OLL case, the case name stays
-  hidden until solved, per-case times live in `rubiks-twin-drill` and never
-  mix into the session list.
+  roundtrip, distinct modulo AUF); `buildF2L` proves an F2L alg keeps the cross
+  and the other three pairs solved. `parseAlg` reads WCA notation on n x n.
+  The web app has a Drill panel: pick an OLL, PLL or F2L case, the case name
+  stays hidden until solved, per-case times live in `rubiks-twin-drill` and
+  never mix into the session list.
 
 **Resume here:**
 1. 7x7 solve: centers, exact pairing and the shadow all succeed, but the

@@ -379,3 +379,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Suite: 56/56 engine tests pass (~133 s); web build green.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- F2L drill trainer
+
+- `buildF2L` gates F2L algs the same way OLL/PLL are gated: an alg is offered only if, applied to a solved cube, every non-LL piece except the front-right pair is still solved -- i.e. the cross and the other three pairs survive. The last layer and the target slot are allowed to move; a first gate that also froze the target slot rejected all 18 candidates, which is exactly wrong for an insertion alg.
+- 18 candidate algs -> 14 accepted, 4 rejected as AUF-duplicates of another case ("same case as ..."), so the dedupe does the pruning instead of my memory.
+- Web: the Drill picker now derives its optgroups from the cases themselves and includes the F2L subsets (pair in U / split / in slot); the drill flow needed no change because a case is the alg's inverse from solved, so applying the alg still ends solved.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
