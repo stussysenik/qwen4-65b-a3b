@@ -464,3 +464,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Standard F2L pair configurations (pair in U or slot, mod U) number 42; 30 are gated cases. The remaining 11 were attacked by IDA* over {R,U,F} from a constructed target state with cube-invariant repair on the last layer: every one either exceeds depth 12 (15 s budget, pair-distance heuristic) or has no realizable target with the LL solved. Recorded on the board; the next attempt needs a richer heuristic, not more depth.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- README refresh
+
+- README now lists `any.ts` (size dispatch), names the preset ladder (beginner/casual/pro/WCA, competition mode), plan step-through, replay step buttons and the phone layout, so the feature list matches the committed web app.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

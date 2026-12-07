@@ -10,8 +10,9 @@ timer, sessions, drills and a blindfold mode.
   - `core.ts` - 3x3 facelet model, derived move tables, piece geometry
   - `nxn.ts` - generic NxN cube (`Cube`, wide moves, edge pieces/wings)
   - `solve.ts` / `solve2.ts` - 3x3 layer-by-layer and 2x2 corner-PDB solvers
+  - `any.ts` - `solveAny`: size dispatch to the right solver
   - `big.ts` - big-cube reduction: centers, edge pairing, parity, shadow
-  - `wingfix.ts` - wing permutation algebra and the exact pair-sort
+  - `wingfix.ts` - wing permutation algebra, parity words, the exact pair-sort
   - `trainer.ts` - alg parser plus the gated OLL/PLL/F2L drill sets
 - `apps/web/` - Vite + React + three.js app (scene, 2D net, timer, drills)
 
@@ -33,11 +34,19 @@ Single test file: `cd packages/engine && pnpm exec vitest run test/<file>.test.t
 - Playable 2x2 through 7x7 with wide moves, a move pad and a 2D net.
 - Solvers: 2x2 (IDA* over corner PDBs), 3x3 (layer by layer), 4x4-7x7
   (reduction: centers, exact edge pairing, parity repair, 3x3 shadow).
+- Difficulty presets (beginner, casual, pro, WCA) with per-parameter overrides:
+  named-move hints and a colour legend at beginner, WCA inspection with
+  +2/DNF at WCA, and no solver or hints in competition mode. Persisted locally.
+- Solutions are stepable: every move chip jumps to that move, previous/next
+  step one move, and the rest plays from where you stopped.
 - Timer with WCA inspection (+2 / DNF), per-size sessions, ao5/ao12/ao50/ao100,
-  named sessions, export/import, replay scrubber, times chart.
+  named sessions, export/import, replay with a scrubber and step buttons,
+  times chart.
 - Trainer: OLL (57), PLL and F2L drills, each offered only after the engine
   proves the alg legal; per-case times.
 - Blindfold mode (covered view, separate BLD times), coach mode, custom colors.
+- Phone layout: `100dvh` with safe-area padding, the side panel stacks under the
+  viewport, the net fits its container, and coarse pointers get 44px targets.
 
 ## Deployment
 
