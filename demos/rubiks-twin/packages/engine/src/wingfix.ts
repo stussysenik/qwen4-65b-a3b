@@ -113,21 +113,22 @@ export interface WingSolver {
   /** Conjugator table: index (x*M+y)*M+z -> encoded generator word q with q(basePoints) = (x,y,z). */
   table: Float64Array;
   M: number;
+  /** Radix of the table's word encoding: gens.length + 1. */
+  wordBase: number;
 }
 
-const TABLE_BASE = 1526;
-
-function encodeWord(w: readonly number[]): number {
+// Words are stored as exact integers (Float64 holds base^3 for any base here).
+function encodeWord(w: readonly number[], base: number): number {
   let code = 0;
-  for (let i = w.length - 1; i >= 0; i--) code = code * TABLE_BASE + (w[i] + 1);
+  for (let i = w.length - 1; i >= 0; i--) code = code * base + (w[i] + 1);
   return code;
 }
 
-function decodeWord(code: number): number[] {
+function decodeWord(code: number, base: number): number[] {
   const w: number[] = [];
   while (code > 0) {
-    w.push((code % TABLE_BASE) - 1);
-    code = Math.floor(code / TABLE_BASE);
+    w.push((code % base) - 1);
+    code = Math.floor(code / base);
   }
   return w;
 }
@@ -174,7 +175,9 @@ export function buildWingSolver(cube: Cube, library: ReadonlyArray<{ seq: Move[]
   }
   if (!base) throw new Error("no 3-cycle generator word in the library");
 
-  // Fill every ordered triple with a conjugator q, depth 2 first, then depth 3.
+  // Fill every ordered triple with a conjugator q, depth 2 first, then keep
+  // growing words until the table stops changing (6x6+ needs depth 3-4).
+  const wordBase = gens.length + 1;
   const table = new Float64Array(M * M * M).fill(-1);
   const [x0, y0, z0] = basePoints;
   for (let a = 0; a < gens.length; a++) {
@@ -183,25 +186,31 @@ export function buildWingSolver(cube: Cube, library: ReadonlyArray<{ seq: Move[]
       const pb = gens[b].action.slot;
       // word [a, b] acts as pa . pb
       const idx = (pa[pb[x0]] * M + pa[pb[y0]]) * M + pa[pb[z0]];
-      if (table[idx] === -1) table[idx] = encodeWord([a, b]);
+      if (table[idx] === -1) table[idx] = encodeWord([a, b], wordBase);
     }
   }
-  for (let t = 0; t < table.length; t++) {
-    if (table[t] !== -1) continue;
-    const x = (t / M / M) | 0;
-    const y = ((t / M) | 0) % M;
-    const z = t % M;
-    if (x === y || y === z || x === z) continue;
-    for (let g = 0; g < gens.length; g++) {
-      const inv = invGens[g].action.slot;
-      const t2 = (inv[x] * M + inv[y]) * M + inv[z];
-      const code = table[t2];
-      if (code === -1 || decodeWord(code).length > 2) continue;
-      table[t] = encodeWord([g, ...decodeWord(code)]);
-      break;
+  const MAX_Q = 4;
+  for (let pass = 0; pass < MAX_Q; pass++) {
+    let changed = false;
+    for (let t = 0; t < table.length; t++) {
+      if (table[t] !== -1) continue;
+      const x = (t / M / M) | 0;
+      const y = ((t / M) | 0) % M;
+      const z = t % M;
+      if (x === y || y === z || x === z) continue;
+      for (let g = 0; g < gens.length; g++) {
+        const inv = invGens[g].action.slot;
+        const t2 = (inv[x] * M + inv[y]) * M + inv[z];
+        const code = table[t2];
+        if (code === -1 || decodeWord(code, wordBase).length >= MAX_Q) continue;
+        table[t] = encodeWord([g, ...decodeWord(code, wordBase)], wordBase);
+        changed = true;
+        break;
+      }
     }
+    if (!changed) break;
   }
-  return { model, gens, invGens, base, basePoints, table, M };
+  return { model, gens, invGens, base, basePoints, table, M, wordBase };
 }
 
 export interface WingStep {
@@ -219,10 +228,10 @@ export function stepMoves(solver: WingSolver, s: WingStep): Move[] {
 
 /** A generator word realizing exactly the 3-cycle (a b c): a->b->c->a. */
 export function realize(solver: WingSolver, a: number, b: number, c: number): WingStep[] {
-  const { M, table, base } = solver;
+  const { M, table, base, wordBase } = solver;
   const code = table[(a * M + b) * M + c];
   if (code === -1) throw new Error(`no conjugator for triple ${a},${b},${c}`);
-  const q = decodeWord(code);
+  const q = decodeWord(code, wordBase);
   const out: WingStep[] = q.map((g) => ({ gen: g, inv: false }));
   for (const g of base) out.push({ gen: g, inv: false });
   for (let i = q.length - 1; i >= 0; i--) out.push({ gen: q[i], inv: true });
@@ -339,25 +348,34 @@ export function readWingPerm(s: Uint8Array, model: WingModel): Uint8Array {
 }
 
 /**
- * Moves that bring every wing home: the even-gauge inverse permutation, then
- * swaps for the dedges the gauge guessed wrong (an even set). Null when the
- * wing parity is odd -- only an inner slice turn can change that.
+ * Moves that bring every wing home: the even-gauge permutation, then a
+ * transposition inside each dedge still showing wrong colors. Null when the
+ * residual is not an even set of transpositions -- only an inner slice turn
+ * can change the wing parity, and the caller re-reduces instead.
  */
 export function planWingFix(solver: WingSolver, cube: Cube, s: Uint8Array): Move[] | null {
   const model = solver.model;
-  const W = readWingPerm(s, model);
-  const moves = permMoves(solver, W);
+  const face = (f: number): number => faceOfFacelet(f, model.n);
+  const isWrong = (st: Uint8Array, k: number): boolean => {
+    const [f0, f1] = model.facelets[k];
+    return st[f0] !== face(f0) || st[f1] !== face(f1);
+  };
+  const moves = permMoves(solver, readWingPerm(s, model));
   const t = cube.applyAll(s, moves);
-  const wrong: number[] = [];
-  model.dedges.forEach((g, d) => {
-    const bad = g.some((k) => {
-      const [f0, f1] = model.facelets[k];
-      return t[f0] !== faceOfFacelet(f0, model.n) || t[f1] !== faceOfFacelet(f1, model.n);
-    });
-    if (bad) wrong.push(d);
-  });
-  if (wrong.length % 2 !== 0) return null;
-  return wrong.length ? moves.concat(dedgeSwapMoves(solver, wrong)) : moves;
+  const G = Uint8Array.from({ length: solver.M }, (_, i) => i);
+  let odd = 0;
+  for (const g of model.dedges) {
+    const bad = g.filter((k) => isWrong(t, k));
+    if (bad.length === 0) continue;
+    if (bad.length !== 2) return null;
+    [G[bad[0]], G[bad[1]]] = [G[bad[1]], G[bad[0]]];
+    odd ^= 1;
+  }
+  if (odd) return null;
+  const fix = permMoves(solver, G);
+  const u = cube.applyAll(t, fix);
+  if (model.slots.some((_, k) => isWrong(u, k))) return null;
+  return moves.concat(fix);
 }
 
 /**

@@ -18,13 +18,15 @@ killed after. Commit after every verified step.
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
 - Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 pairs on
-  seeds 1-3 (bidirectional beam + odd-class escape), 6/7 untested.
-- Reduction: 4x4 and 5x5 solve end to end (`solveBig` = centers + pairing +
-  parity repair + 3x3 shadow). 5x5 adds `wingfix.ts`: the exact wing
-  permutation is read from colors in an even gauge, realized as 3-cycles
-  (A24), and the gauge residual is fixed by dedge swaps; an odd residual
-  takes one slice turn + re-pair. 4x4 seeds 1-4 ~1-1.5 s; 5x5 seeds 1-3
-  9-39 s (2755/1811/3189 moves).
+  seeds 1-3 (bidirectional beam + odd-class escape); 6x6 pairs 48/48 in
+  ~25 s on seed 1; 7x7 pairs but then centers can stall (see Resume).
+- Reduction: 4x4, 5x5 and 6x6 solve end to end (`solveBig` = centers +
+  pairing + parity repair + 3x3 shadow). n>=5 runs `wingfix.ts`: the wing
+  permutation is read from colors in an even gauge, realized as 3-cycles,
+  then leftover within-dedge swaps; an odd residual takes one slice turn +
+  re-pair. An inner slice is odd on wings, an outer turn even (measured per
+  depth), which is why the odd case needs the slice. 4x4 seeds 1-4
+  ~1-1.5 s; 5x5 seeds 1-3 9-39 s; 6x6 seed 1 36 s (~23k moves).
 - Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
   enabled for 2..5 (the sizes `solveAny` supports), disabled with a reason
   for 6/7. Big-cube solves paint a notice first: the reduction runs
@@ -45,50 +47,20 @@ killed after. Commit after every verified step.
   mix into the session list.
 
 **Resume here:**
-1. 5x5 wings: after centers + pairing + shadow solve the residual is 24
-   facelets = 6 flipped dedges (wing stickers swapped within a dedge), all
-   orbit parities even. Cause: `solveEdges` pairs on sorted color pairs, so
-   wings may pair in either order. Measured 2026-12-07: pairing on the
-   ORIENTED target from the start is worse, not better -- the aimed beam
-   misses and pairing gets stuck at 20/36 and 25/36 on seeds 1-2 (plain
-   pairing reaches 36/36), so it was reverted. The residual is an EVEN
-   permutation (6 transpositions of wings), so it is reachable; the gap is
-   beam depth/aim for a ~15-move parity sequence, not the parity class.
-   Deeper-beam measurement 2026-12-07 (seed 1): the aimed beam misses at
-   w300 d14, w300 d16, w200 d18 and bidir w200 d20, each in ~1 s -- depth is
-   NOT the limiting factor, so the next lead is a different search strategy
-   (e.g. 3-cycle-aware greedy descent), not a wider beam. Descent result
-   2026-12-07 (seed 1): the library DOES contain 3-cycles (two per move,
-   e.g. `lib[100]` wing cycles 3,3) but 60 randomized restarts never beat
-   the start -- no single library move lowers the 12/36 mismatch, so the
-   residual is a local minimum for greedy descent too. Next lead: exact
-   meet-in-the-middle over DEDUPED wing permutations (many library moves
-   share one wing perm), not heuristic search. MITM result 2026-12-07
-   (seed 1): 2569 moves dedupe to 1525 distinct wing perms; the exact 2+2
-   MITM (2.1M forward entries, hash collisions verified out) finds NO
-   4-move solution, so a fix needs 5+ library moves. Next leads: solve the
-   wing piece permutation directly (cycle-structure greedy or
-   Schreier-Sims over the 24 wings) instead of label matching. Moved-point
-   climb 2026-12-07 (seed 1, 120 restarts, sideways allowed): also stalls
-   at the start -- no generator lowers the mismatch count. Color-pair
-   labels cannot distinguish the two wings of a dedge, so the next real
-   step is a distinct-piece formulation (assign wing slot ids, solve the
-   coset) or Schreier-Sims; heuristic search is exhausted.
-   DISTINCT-PIECE RESULT 2026-12-07 (subagent, independently re-verified):
-   a fixing sequence EXISTS and works. The library subgroup acts as A24 on
-   the 24 wings, all even; the flip is a cocycle forced by the wing perm
-   (166316 distinct perms sampled, 0 inconsistencies), so no pure flip
-   exists and the goal at identity perm is unreachable -- the target must be
-   a flip-0 coset, not identity. Construction: base 3-cycle (0 15 11) from 2
-   library entries; every ordered triple is a conjugate q.base.q^-1 (12144 =
-   24*23*22, full table); decompose the target perm into 3-cycles, realize
-   each. Seed 1: 40 generators = 296 real moves, cube fully solved, shadow
-   parity 0. NEXT: implement this as a general wing-correction pass in the
-   engine (wing ids, target coset, cached triple table), then wire into
-   solveBig for n=5 and extend to 6/7.
-   The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
-   does not restore centers, so no known primitive exists yet.
-2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
+1. 5x5/6x6 wing correction: DONE (`wingfix.ts`, `229fc72` + this commit).
+   Read the perm from colors in an even gauge, realize 3-cycles through a
+   cached conjugator table, then swap the two wrong slots of each leftover
+   dedge (an even set). An odd residual returns null and `solveBig` does
+   one slice turn + re-reduction. Word encoding is radix `gens.length + 1`
+   (per-solver), the table fill iterates to depth 4 for 6x6+.
+   Move count is the weak spot: each 3-cycle is a conjugated library word,
+   so 6x6 solutions run ~23k moves. Fewer/shorter generators or smarter
+   3-cycle decomposition is the lead.
+2. 7x7: centers stall at 113/150 on a 50-move scramble (seed 1), so 7x7 does
+   not reach reduction yet. The centers endgame needs an escape like the
+   edges' odd-class turn, or a longer endgame search. 6x6/7x7 wing groups
+   hold 4 wings per dedge; `readWingPerm` + the transposition repair handle
+   that on 6x6.
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
 5. Feature queue (no dependence on 5x5+ solving): OLL set is 40 of 57
@@ -126,3 +98,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 coach mode (live 3x3 phase hints) + times chart — `7081b39`
 - [x] 2026-12-07 blindfold mode (covered view, separate BLD times) — `9ca1bc3`
 - [x] 2026-12-07 deeper stats (ao50/ao100/mean) + export/import — `d88dddf`
+- [x] 2026-12-07 5x5 wing-flip repair, supersedes the parked item — `229fc72`
+- [x] 2026-12-07 6x6 solves end to end (wing fix generalized, per-solver word radix) — this commit
+- [ ] 2026-12-07 7x7 centers endgame (stuck at 113/150 on a 50-move scramble)
+- [ ] 2026-12-07 shorten big-cube solutions (~23k moves on 6x6)

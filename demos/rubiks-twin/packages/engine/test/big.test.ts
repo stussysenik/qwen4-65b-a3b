@@ -71,4 +71,16 @@ describe("reduction", () => {
       expect(after.every((v, i) => v === solved[i]), `seed ${seed}`).toBe(true);
     }
   }, 600000);
+
+  // 5x5 and 6x6 go through the wing-correction path (wingfix.ts). They are
+  // slow by nature, so one seed each guards the whole pipeline.
+  for (const [n, len] of [[5, 30], [6, 40]] as const) {
+    it(`solves ${n}x${n} end to end`, () => {
+      const cube = new Cube(n);
+      const solved = createCube(n);
+      const state = scramble(cube, 1, len);
+      const after = cube.applyAll(state, solveBig(cube, state));
+      expect(after.every((v, i) => v === solved[i])).toBe(true);
+    }, 900000);
+  }
 });

@@ -324,3 +324,14 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Web build green (`pnpm --filter @rubiks/web build`).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- 6x6 reduction solves; wing fix generalized
+
+- Wing parity is not invariant on big cubes: measured per move, an outer turn is even on wings and an inner slice is odd. `planWingFix` therefore returns null on an odd residual and `solveBig` takes the existing slice + re-reduction escape.
+- The wing word encoding was hardcoded to the 5x5 library size (1526); it is now radix `gens.length + 1` stored per solver, and the conjugator table fill iterates to depth 4 (6x6+ needs it).
+- For 6x6 the color-read permutation is the identity -- wings are only rearranged WITHIN their dedge, invisible to color grouping -- so the residual is repaired by swapping the two wrong slots of each leftover dedge (an even set). Same code path on 5x5.
+- `simplifySeq` merges adjacent same-face turns and cancels empties; 6x6 25670 -> 23292 moves, 5x5 3189 -> 2951.
+- 6x6 seed 1 solves end to end in 36 s; 5x5 seed 3 still solves via the odd-parity escape; 4x4/5x5/6x6 end-to-end tests added, engine suite 50/50 green.
+- 7x7 does not reach reduction yet: centers stall at 113/150 on a 50-move scramble (seed 1).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

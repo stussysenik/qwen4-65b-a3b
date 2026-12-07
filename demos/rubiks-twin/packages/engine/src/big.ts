@@ -29,6 +29,29 @@ export function invertSeq(seq: Seq): Seq {
   return [...seq].reverse().map((m) => ({ face: m.face, depth: m.depth, turn: invTurn(m.turn) }));
 }
 
+// Merge adjacent turns of the same face and layer (quarter counts mod 4) and
+// cancel the empty ones, until nothing changes. The reduction's correction
+// words are built by concatenating conjugated 3-cycles, so plenty of
+// neighbours share a face.
+export function simplifySeq(seq: Seq): Seq {
+  const q = (t: number): number => (t === 1 ? 2 : t === 2 ? 3 : 1);
+  const unq = (c: number): number => (c === 2 ? 1 : c === 3 ? 2 : 0);
+  let cur = seq;
+  for (;;) {
+    const out: Seq = [];
+    for (const m of cur) {
+      const last = out[out.length - 1];
+      if (last && last.face === m.face && last.depth === m.depth) {
+        out.pop();
+        const c = (q(last.turn) + q(m.turn)) % 4;
+        if (c) out.push({ face: m.face, depth: m.depth, turn: unq(c) });
+      } else out.push(m);
+    }
+    if (out.length === cur.length) return out;
+    cur = out;
+  }
+}
+
 export function commutator(a: Seq, b: Seq): Seq {
   return [...a, ...b, ...invertSeq(a), ...invertSeq(b)];
 }
@@ -877,12 +900,12 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
     }
     if (s.every((v, i) => v === solved[i])) return out;
     if (log) log(`shadow clean but cube unsolved round ${round}`);
-    if (n === 5) {
+    if (n >= 5) {
       wingSolver ??= buildWingSolver(cube, edgeLibrary(cube));
       const fix = planWingFix(wingSolver, cube, s);
       if (fix) {
         push(fix);
-        if (s.every((v, i) => v === solved[i])) return out;
+        if (s.every((v, i) => v === solved[i])) return simplifySeq(out);
         if (log) log(`wing fix left the cube unsolved round ${round}`);
       } else if (log) log(`wing parity odd round ${round}`);
     } else {
