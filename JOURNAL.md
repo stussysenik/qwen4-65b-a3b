@@ -290,3 +290,12 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Next real step is a distinct-piece formulation (wing slot ids, coset goal) or Schreier-Sims, not another heuristic. Recorded in DOCS.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - OLL set grown to 40 of 57
+
+- Ran a batch of 25 recalled OLL algs through the existing drill gate before committing any: all 25 were accepted (F2L intact, LL pieces only, inverse roundtrip, distinct modulo AUF), and each was re-checked with `permOnly: true` -- every one failed that stricter gate, so none is actually an oriented (PLL-style) case mislabeled as OLL.
+- `OLL_CASES` in `packages/engine/src/trainer.ts` now holds 40 entries; the existing test asserts `cases.length === OLL_CASES.length`, i.e. every entry is gate-verified.
+- Engine suite: 12 files, 43 tests passed.
+- Labels stay best effort per the documented semantics: the gate proves the alg is legal, not that the number is the official case number.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
