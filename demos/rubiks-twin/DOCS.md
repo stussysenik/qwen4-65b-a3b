@@ -32,6 +32,12 @@ killed after. Commit after every verified step.
 - Blindfold mode: the 3D view and net are covered while the clock runs;
   blind times live in a separate per-size list (`<n>:bld`).
 - Time lists export to / import from `rubiks-twin-times.json`.
+- Algorithm trainer: `buildDrill` in the engine only offers an alg after the
+  engine proves it a legal last-layer case (F2L intact, LL pieces, inverse
+  roundtrip, distinct modulo AUF); `parseAlg` reads WCA notation on n x n.
+  The web app has a Drill panel: pick a PLL case, the case name stays hidden
+  until solved, per-case times live in `rubiks-twin-drill` and never mix
+  into the session list.
 
 **Resume here:**
 1. 5x5 wings: after centers + pairing + shadow solve the residual is 24
@@ -44,9 +50,8 @@ killed after. Commit after every verified step.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
 3. README refresh; owner yes before any push/deploy.
 4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
-5. Feature queue (no dependence on 5x5+ solving): algorithm trainer
-   (verified PLL/OLL drill sets), named sessions, custom color scheme,
-   per-case drill stats.
+5. Feature queue (no dependence on 5x5+ solving): OLL drill set, named
+   sessions, custom color scheme.
 
 ## Tasks
 
@@ -59,6 +64,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 centers solved for 4x4..7x7 — `c6d265d`
 - [x] 2026-12-07 three.js web app (scene, playback, net) — `7f72ed0`
 - [x] 2026-12-07 edge pairing completes on 4x4 (beam endgame)
+- [x] 2026-12-07 drill gate in the engine (verified LL algs, AUF dedupe) + web Drill panel
 - [ ] 5x5..7x7 edge pairing endgame
 - [ ] shadow + parity stage, `solveAny` for n=4+
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy

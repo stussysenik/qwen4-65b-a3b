@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Cube, createCube, moveNameN, solveAny, solvePhases, codeToMove,
-  type Move, type StateN,
+  buildDrill, Cube, createCube, moveNameN, PLL_CASES, solveAny, solvePhases, codeToMove,
+  type DrillCase, type Move, type StateN,
 } from "@rubiks/engine";
 import { CubeScene } from "./scene";
 import { Net } from "./Net";
@@ -22,7 +22,39 @@ interface Queued {
   undo?: boolean;
 }
 
+interface DrillRun {
+  name: string;
+  phase: "run" | "done";
+  lastMs: number | null;
+}
+
 const TIMES_KEY = "rubiks-twin-times";
+
+// The drill set is gated once at module load: only algs the engine proved legal
+// last-layer cases are offered, so a wrong remembered alg can never be drilled.
+const DRILL_CASES: DrillCase[] = buildDrill(PLL_CASES).cases;
+
+const DRILL_KEY = "rubiks-twin-drill";
+
+function loadDrillTimes(name: string): number[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(DRILL_KEY) ?? "{}") as Record<string, number[]>;
+    return all[name] ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDrillTime(name: string, ms: number): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(DRILL_KEY) ?? "{}") as Record<string, number[]>;
+    all[name] = [...(all[name] ?? []), ms];
+    localStorage.setItem(DRILL_KEY, JSON.stringify(all));
+  } catch {
+    // storage is a convenience, never a dependency
+  }
+}
+
 
 // Blind solves keep their own list: mixing them into sighted averages would lie.
 const timesKey = (n: number, blind: boolean): string => (blind ? `${n}:bld` : String(n));
@@ -151,6 +183,14 @@ export default function App() {
   const [inspectAt, setInspectAt] = useState<number | null>(null);
   const [times, setTimes] = useState<number[]>(() => loadTimes(3));
   const [replayAt, setReplayAt] = useState<number | null>(null);
+  const [drill, setDrill] = useState<DrillRun | null>(null);
+  const [drillPick, setDrillPick] = useState(DRILL_CASES[0]?.name ?? "");
+  const drillRef = useRef<DrillRun | null>(null);
+  // The ref mirrors the state for the async playback loop; one setter keeps them equal.
+  const setDrillRun = (d: DrillRun | null): void => {
+    drillRef.current = d;
+    setDrill(d);
+  };
 
   useEffect(() => {
     speedRef.current = speed;
@@ -213,8 +253,15 @@ export default function App() {
         penaltyRef.current = 0;
         setStartedAt(null);
         setLastMs(rec);
-        saveTime(cubeRef.current.n, rec, blindRef.current);
-        setTimes((t) => [...t, rec]);
+        const run = drillRef.current;
+        if (run !== null && run.phase === "run") {
+          // Drill results belong to the case, never to the session time list.
+          if (rec >= 0) saveDrillTime(run.name, rec);
+          setDrillRun({ name: run.name, phase: "done", lastMs: rec });
+        } else {
+          saveTime(cubeRef.current.n, rec, blindRef.current);
+          setTimes((t) => [...t, rec]);
+        }
       }
     }
     playingRef.current = false;
@@ -240,6 +287,7 @@ export default function App() {
     startedAtRef.current = null;
     inspectRef.current = null;
     penaltyRef.current = 0;
+    setDrillRun(null);
     cubeRef.current = new Cube(size);
     const s = createCube(size);
     stateRef.current = s;
@@ -260,6 +308,7 @@ export default function App() {
   };
 
   const scramble = (): void => {
+    setDrillRun(null);
     const moves: Move[] = [];
     let last = -1;
     const maxDepth = Math.min(2, n - 1);
@@ -281,7 +330,23 @@ export default function App() {
     enqueue(moves, true);
   };
 
+  const startDrill = (name: string): void => {
+    const c = DRILL_CASES.find((d) => d.name === name) ?? DRILL_CASES[Math.floor(Math.random() * DRILL_CASES.length)];
+    if (!c) return;
+    reset(3);
+    setDrillPick(c.name);
+    setDrillRun({ name: c.name, phase: "run", lastMs: null });
+    // The case state is the alg's inverse from solved, so playing it is the setup.
+    enqueue([...c.moves].reverse().map(inverse), true);
+  };
+
+  const nextDrill = (): void => {
+    const others = DRILL_CASES.filter((c) => c.name !== drill?.name);
+    if (others.length > 0) startDrill(others[Math.floor(Math.random() * others.length)].name);
+  };
+
   const solveNow = (): void => {
+    setDrillRun(null);
     try {
       if (n === 3) {
         const phases = solvePhases(stateRef.current);
@@ -417,6 +482,8 @@ export default function App() {
   const busy = queued.length > 0;
   const solvable = n === 2 || n === 3 || n === 4;
   const blindfolded = blind && startedAt !== null;
+  const drillTimes = drill ? loadDrillTimes(drill.name) : [];
+  const bestDrill = drillTimes.some((t) => t >= 0) ? Math.min(...drillTimes.filter((t) => t >= 0)) : null;
 
   return (
     <div className="app">
@@ -487,6 +554,29 @@ export default function App() {
               <span>{times.length} {blind ? "BLD" : "solves"}</span>
             </div>
           </div>
+          <div className="row">
+            <label className="speed">
+              Drill
+              <select value={drillPick} onChange={(e) => setDrillPick(e.target.value)}>
+                {DRILL_CASES.map((c) => (
+                  <option key={c.name} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+            <button onClick={() => startDrill(drillPick)} disabled={busy}>Start</button>
+            {drill && <button onClick={() => setDrillRun(null)}>Exit</button>}
+          </div>
+          {drill && (
+            <div className="row">
+              <span className="chip">{drill.phase === "done" ? drill.name : "case ?"}</span>
+              {drill.phase === "done" && drill.lastMs !== null && (
+                <span className="chip">{drill.lastMs < 0 ? "DNF" : formatMs(drill.lastMs)}</span>
+              )}
+              <span className="chip">best {bestDrill !== null ? formatMs(bestDrill) : "–"}</span>
+              <span className="chip">{drillTimes.length} runs</span>
+              {drill.phase === "done" && <button onClick={nextDrill}>Next</button>}
+            </div>
+          )}
           <div className="row">
             <button onClick={() => penalize("+2")} disabled={!times.length}>+2</button>
             <button onClick={() => penalize("dnf")} disabled={!times.length}>DNF</button>

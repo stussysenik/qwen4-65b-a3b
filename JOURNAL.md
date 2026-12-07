@@ -208,3 +208,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/engine test`: 42 passed across 12 files.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - Drill panel in the web app
+
+- `apps/web/src/App.tsx`: Drill row (case picker over the gated PLL set, Start/Exit), a run strip that keeps the case name hidden until solved, shows the last time, the case best and run count, and a Next button.
+- Drill results route to their own store: the playback loop records into `rubiks-twin-drill` and skips the session list, so drill times never pollute averages.
+- Setup replays the alg's inverse from a fresh 3x3 - the case state is defined as exactly that - and timer semantics stay the same (clock starts on the first user move).
+- Scramble, Solve and any size change exit the drill; the ref mirrors the run state for the async playback loop.
+- Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
