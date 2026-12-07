@@ -216,6 +216,9 @@ export default function App() {
   const workerRef = useRef<Worker | null>(null);
   const pendingRef = useRef(new Map<number, { resolve: (m: Move[]) => void; reject: (e: Error) => void }>());
   const nextIdRef = useRef(1);
+  const historyRef = useRef<Move[]>([]);
+  const replayAtRef = useRef<number | null>(null);
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
 
   const [n, setN] = useState(3);
   const [state, setState] = useState<StateN>(stateRef.current);
@@ -260,6 +263,14 @@ export default function App() {
     setTimes(loadTimes(n, blind));
     setSessionName(loadName(n, blind));
   }, [blind, n]);
+
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    replayAtRef.current = replayAt;
+  }, [replayAt]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -336,7 +347,10 @@ export default function App() {
   };
 
   const enqueue = (moves: Move[], auto = false): void => {
-    setReplayAt(null);
+    if (replayAtRef.current !== null) {
+      setReplayAt(null);
+      sceneRef.current?.build(n, stateRef.current);
+    }
     queueRef.current.push(...moves.map((m) => ({ m, auto })));
     setQueued([...queueRef.current]);
     void pump();
@@ -582,28 +596,52 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === " ") {
-        e.preventDefault();
-        if (startedAtRef.current !== null) return;
-        if (inspectRef.current === null) {
-          inspectRef.current = Date.now();
-          setInspectAt(inspectRef.current);
-        } else {
-          inspectRef.current = null;
-          setInspectAt(null);
-        }
-        return;
-      }
-      const face = KEY_FACES[e.key.toLowerCase()];
-      if (face === undefined) return;
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    if (e.key === "ArrowLeft") {
+      const len = historyRef.current.length;
+      if (len === 0) return;
       e.preventDefault();
-      doMove(face, e.shiftKey);
-    };
+      const at = replayAtRef.current;
+      setReplayAt(at === null ? len - 1 : Math.max(0, at - 1));
+      return;
+    }
+    if (e.key === "ArrowRight") {
+      const at = replayAtRef.current;
+      if (at === null) return;
+      e.preventDefault();
+      const len = historyRef.current.length;
+      if (at >= len - 1) {
+        setReplayAt(null);
+        sceneRef.current?.build(n, stateRef.current);
+      } else {
+        setReplayAt(at + 1);
+      }
+      return;
+    }
+    if (e.key === " ") {
+      e.preventDefault();
+      if (startedAtRef.current !== null) return;
+      if (inspectRef.current === null) {
+        inspectRef.current = Date.now();
+        setInspectAt(inspectRef.current);
+      } else {
+        inspectRef.current = null;
+        setInspectAt(null);
+      }
+      return;
+    }
+    const face = KEY_FACES[e.key.toLowerCase()];
+    if (face === undefined) return;
+    e.preventDefault();
+    doMove(face, e.shiftKey);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   useEffect(() => {
     if (replayAt === null) return;
@@ -813,7 +851,7 @@ export default function App() {
           </section>
 
           <p className="hint">
-            Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom.
+            Keys: U R F D L B, hold Shift for prime. Space starts inspection. Drag to orbit, scroll to zoom. Left/Right arrows scrub timeline.
           </p>
           <p className="hint muted">
             {n <= 6 ? `Solver ready for ${n}x${n}.` : `Playable ${n}x${n}; the reduction solver does not finish 7x7 yet.`}
