@@ -97,6 +97,10 @@ export class CubeScene {
     this.setStickers(this.state);
   }
 
+  setBackground(color: number): void {
+    this.scene.background = new THREE.Color(color);
+  }
+
   build(n: number, state: StateN): void {
     this.generation++;
     this.pivot.clear();

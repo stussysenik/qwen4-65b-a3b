@@ -11,7 +11,7 @@ const SLOTS: Array<{ face: number; col: number; row: number }> = [
   { face: 3, col: 1, row: 2 },
 ];
 
-export function Net({ state, n, colors }: { state: StateN; n: number; colors: string[] }) {
+export function Net({ state, n, colors, theme }: { state: StateN; n: number; colors: string[]; theme: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function Net({ state, n, colors }: { state: StateN; n: number; colors: st
     canvas.style.height = `${h}px`;
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#0d0f12";
+    ctx.fillStyle = theme === "light" ? "#f6f7f9" : "#0d0f12";
     ctx.fillRect(0, 0, w, h);
     for (const slot of SLOTS) {
       for (let r = 0; r < n; r++) {
@@ -37,7 +37,7 @@ export function Net({ state, n, colors }: { state: StateN; n: number; colors: st
         }
       }
     }
-  }, [state, n, colors]);
+  }, [state, n, colors, theme]);
 
   return <canvas ref={ref} className="net" aria-label="2D facelet net" />;
 }

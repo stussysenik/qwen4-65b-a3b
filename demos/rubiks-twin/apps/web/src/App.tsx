@@ -30,6 +30,19 @@ interface DrillRun {
 
 const TIMES_KEY = "rubiks-twin-times";
 const COLORS_KEY = "rubiks-twin-colors";
+const THEME_KEY = "rubiks-twin-theme";
+
+type Theme = "dark" | "light";
+
+function loadTheme(): Theme {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    if (v === "light" || v === "dark") return v;
+  } catch {
+    // fall through to default
+  }
+  return "dark";
+}
 
 const hexOf = (v: number): string => `#${v.toString(16).padStart(6, "0")}`;
 
@@ -226,6 +239,7 @@ export default function App() {
   const [drillPick, setDrillPick] = useState(DRILL_CASES[0]?.name ?? "");
   const [colors, setColors] = useState<number[]>(() => loadColors());
   const [sessionName, setSessionName] = useState<string>(() => loadName(3, false));
+  const [theme, setTheme] = useState<Theme>(() => loadTheme());
   const drillRef = useRef<DrillRun | null>(null);
   // The ref mirrors the state for the async playback loop; one setter keeps them equal.
   const setDrillRun = (d: DrillRun | null): void => {
@@ -248,8 +262,19 @@ export default function App() {
   }, [blind, n]);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // storage is a convenience, never a dependency
+    }
+    sceneRef.current?.setBackground(theme === "light" ? 0xf6f7f9 : 0x0d0f12);
+  }, [theme]);
+
+  useEffect(() => {
     const scene = new CubeScene(hostRef.current!);
     scene.setColors(colors);
+    scene.setBackground(loadTheme() === "light" ? 0xf6f7f9 : 0x0d0f12);
     sceneRef.current = scene;
     return () => {
       scene.dispose();
@@ -597,13 +622,18 @@ export default function App() {
     <div className="app">
       <header>
         <h1>Rubik's Twin</h1>
-        <nav className="sizes">
-          {SIZES.map((s) => (
-            <button key={s} className={s === n ? "on" : ""} onClick={() => reset(s)}>
-              {s}x{s}
-            </button>
-          ))}
-        </nav>
+        <div className="row">
+          <nav className="sizes">
+            {SIZES.map((s) => (
+              <button key={s} className={s === n ? "on" : ""} onClick={() => reset(s)}>
+                {s}x{s}
+              </button>
+            ))}
+          </nav>
+          <button onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
+        </div>
       </header>
 
       <main>
@@ -756,7 +786,7 @@ export default function App() {
           )}
           {message && <p className="message">{message}</p>}
 
-          {!blindfolded && <Net state={viewed} n={n} colors={colors.map(hexOf)} />}
+          {!blindfolded && <Net state={viewed} n={n} colors={colors.map(hexOf)} theme={theme} />}
 
           <section className="moves">
             {solution ? (
