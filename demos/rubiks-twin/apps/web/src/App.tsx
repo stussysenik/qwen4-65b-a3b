@@ -114,6 +114,7 @@ export default function App() {
   const [lastMs, setLastMs] = useState<number | null>(null);
   const [inspectAt, setInspectAt] = useState<number | null>(null);
   const [times, setTimes] = useState<number[]>(() => loadTimes(3));
+  const [replayAt, setReplayAt] = useState<number | null>(null);
 
   useEffect(() => {
     speedRef.current = speed;
@@ -167,6 +168,7 @@ export default function App() {
   };
 
   const enqueue = (moves: Move[], auto = false): void => {
+    setReplayAt(null);
     queueRef.current.push(...moves.map((m) => ({ m, auto })));
     setQueued([...queueRef.current]);
     void pump();
@@ -198,6 +200,7 @@ export default function App() {
     setStartedAt(null);
     setLastMs(null);
     setInspectAt(null);
+    setReplayAt(null);
     setDepth(1);
     setTimes(loadTimes(size));
     sceneRef.current?.build(size, s);
@@ -258,6 +261,16 @@ export default function App() {
     enqueueUndo(inverse(last));
   };
 
+  // Replay never mutates the live state: the view at step k is the current
+  // state with history[k..] inverse-applied.
+  const replayState = (): StateN | null => {
+    if (replayAt === null) return null;
+    let s = stateRef.current;
+    for (let i = history.length - 1; i >= replayAt; i--) s = cubeRef.current.apply(s, inverse(history[i]));
+    return s;
+  };
+  const viewed = replayState() ?? state;
+
   const doMove = (face: number, primeMove = prime): void => {
     enqueue([{ face, depth: Math.min(depth, Math.floor(n / 2)), turn: primeMove ? 2 : 0 }]);
   };
@@ -316,6 +329,13 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  useEffect(() => {
+    if (replayAt === null) return;
+    let s = stateRef.current;
+    for (let i = history.length - 1; i >= replayAt; i--) s = cubeRef.current.apply(s, inverse(history[i]));
+    sceneRef.current?.build(n, s);
+  }, [replayAt, history, n]);
 
   const busy = queued.length > 0;
   const solvable = n === 2 || n === 3 || n === 4;
@@ -392,9 +412,19 @@ export default function App() {
             </div>
           )}
           {scrambleText && <p className="scramble">{scrambleText}</p>}
+          {history.length > 0 && (
+            <div className="row">
+              <label className="speed">
+                Replay
+                <input type="range" min={0} max={history.length} value={replayAt ?? history.length} onChange={(e) => setReplayAt(Number(e.target.value))} />
+                <span>{replayAt ?? history.length}/{history.length}</span>
+              </label>
+              {replayAt !== null && <button onClick={() => { setReplayAt(null); sceneRef.current?.build(n, stateRef.current); }}>Live</button>}
+            </div>
+          )}
           {message && <p className="message">{message}</p>}
 
-          <Net state={state} n={n} />
+          <Net state={viewed} n={n} />
 
           <section className="moves">
             {solution ? (
