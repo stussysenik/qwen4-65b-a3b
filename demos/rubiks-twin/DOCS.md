@@ -54,7 +54,10 @@ killed after. Commit after every verified step.
 **Resume here:**
 1. Move count: centers are capped (`3ed9ec2`) — 19296 → 602 moves on the seed
    scramble (90/96 in 538 greedy moves, the 3-cycle endgame finishes), 6x6
-   centers in tests now worst 784. Pairing (~3k) is the remaining bulk.
+   centers in tests now worst 784. Pairing (~3k) is the remaining bulk. A cap
+   on the pairing greedy was measured and rejected: cap 60 on the climb-loop
+   greedy gives 2842 → 2646 moves but the beam does more rounds, so it is
+   slower overall; cap 120 changes nothing.
 2. A 6x6 scramble with depth-1..3 wide moves exhausted all four reduction
    rounds and threw `reduction left the cube unsolved` (probe, 649 s). The
    passing test uses depths up to n-1; this one shows the repair loop is not

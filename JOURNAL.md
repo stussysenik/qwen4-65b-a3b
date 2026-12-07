@@ -484,3 +484,9 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Appended one verified alg per uncovered group to the `F2L` table. The drill set grew 30 -> 65 distinct cases; the 12 rejections are all duplicates, none illegal. trainer/f2l tests 14/14, tsc clean.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- pairing cap rejected
+
+- Same cap trick on the pairing greedy was measured and not adopted: capping the climb-loop greedy at 60 steps cuts pairing 2842 -> 2646 moves on the seed 6x6 scramble, but the beam then does more rounds and the solve gets slower; cap 120 reproduces the baseline exactly. Source reverted; the numbers live on the board.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
