@@ -490,3 +490,10 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Same cap trick on the pairing greedy was measured and not adopted: capping the climb-loop greedy at 60 steps cuts pairing 2842 -> 2646 moves on the seed 6x6 scramble, but the beam then does more rounds and the solve gets slower; cap 120 reproduces the baseline exactly. Source reverted; the numbers live on the board.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- trainer sets complete, probe confirmed
+
+- The depth-1..3 6x6 exhaustion probe is already the committed regression `big.test.ts` "solves 6x6 after a depth-1..3 scramble" (40 moves, seed 1, repeated faces); it passed in the last full suite run (66/66, exit 0), so nothing was re-run by hand.
+- PLL measured: 21 entries, 21 gated, 0 rejected. With OLL 57/57 and F2L at all 41 standard cases, every trainer set is complete.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

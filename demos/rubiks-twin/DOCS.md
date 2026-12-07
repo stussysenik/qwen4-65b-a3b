@@ -49,7 +49,8 @@ killed after. Commit after every verified step.
   and the other three pairs solved. `parseAlg` reads WCA notation on n x n.
   The web app has a Drill panel: pick an OLL, PLL or F2L case, the case name
   stays hidden until solved, per-case times live in `rubiks-twin-drill` and
-  never mix into the session list.
+  never mix into the session list. Sets are complete: OLL 57/57, PLL 21/21,
+  F2L all 41 standard cases (65 distinct drill cases).
 
 **Resume here:**
 1. Move count: centers are capped (`3ed9ec2`) — 19296 → 602 moves on the seed
@@ -58,16 +59,15 @@ killed after. Commit after every verified step.
    on the pairing greedy was measured and rejected: cap 60 on the climb-loop
    greedy gives 2842 → 2646 moves but the beam does more rounds, so it is
    slower overall; cap 120 changes nothing.
-2. A 6x6 scramble with depth-1..3 wide moves exhausted all four reduction
-   rounds and threw `reduction left the cube unsolved` (probe, 649 s). The
-   passing test uses depths up to n-1; this one shows the repair loop is not
-   guaranteed. A traced run (scratch test, deleted) shows why: right after
-   `solveCenters` the shadow parity is already `3` (OLL flip + edge/corner
-   permutation mismatch) and slice-turn repairs never change it, while
-   `planWingFix`'s odd list just flips between `[1]` and `[0,1]`. The repair
-   loop fixes wing parity but never targets the shadow parity. (The flip-bit
-   branch is now handled by the measured per-size `shadowFlipWord`; the
-   exhaust probe itself is not re-run since.)
+2. The depth-1..3 exhaustion probe is a committed regression now:
+   `big.test.ts` "solves 6x6 after a depth-1..3 scramble" (40 moves, seed 1,
+   repeated faces allowed) throws nothing and solves; the repair loop measures
+   per size which classic pattern slice flips the shadow. Full suite green.
+   The repair loop is still not *proven* guaranteed for every state, but the
+   known failing class is fixed. A traced run (scratch test, deleted) showed why
+   it used to fail: right after `solveCenters` the shadow parity was already
+   `3` and slice-turn repairs never changed it, while `planWingFix`'s odd list
+   just flipped between `[1]` and `[0,1]`.
 3. Web trainer now has difficulty presets (beginner/casual/pro/wca), named
    move hints + color legend, plan step-through (chips jump, `‹ ›` step, play
    rest), replay step buttons, and a phone layout (bottom-half panel, net
