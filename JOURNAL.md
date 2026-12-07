@@ -282,3 +282,11 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Scratch test deleted; DOCS resume item updated.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - moved-point climb also stalls; heuristic search exhausted
+
+- Hill climb on the moved-point count (120 restarts, sideways moves allowed to escape plateaus) on the seed-1 residual: best mismatch stays 12/36 in 0 moves, same as the exact-match descent.
+- Together with the beam misses and the exact 2+2 MITM (no 4-move word), every heuristic search form has now failed for the same reason: color-pair labels cannot distinguish the two wings of a dedge, so the landscape is flat.
+- Next real step is a distinct-piece formulation (wing slot ids, coset goal) or Schreier-Sims, not another heuristic. Recorded in DOCS.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

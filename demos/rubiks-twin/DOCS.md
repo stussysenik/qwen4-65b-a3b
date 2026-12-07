@@ -63,7 +63,12 @@ killed after. Commit after every verified step.
    MITM (2.1M forward entries, hash collisions verified out) finds NO
    4-move solution, so a fix needs 5+ library moves. Next leads: solve the
    wing piece permutation directly (cycle-structure greedy or
-   Schreier-Sims over the 24 wings) instead of label matching.
+   Schreier-Sims over the 24 wings) instead of label matching. Moved-point
+   climb 2026-12-07 (seed 1, 120 restarts, sideways allowed): also stalls
+   at the start -- no generator lowers the mismatch count. Color-pair
+   labels cannot distinguish the two wings of a dedge, so the next real
+   step is a distinct-piece formulation (assign wing slot ids, solve the
+   coset) or Schreier-Sims; heuristic search is exhausted.
    The 2-dedge-flip beam and an even-slice family scan both miss, and `W^2`
    does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
