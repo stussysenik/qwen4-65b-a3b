@@ -477,3 +477,10 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Capping greedy at 60 steps: centers 19296 -> 602 moves, 9s -> 2s on the same scramble, endgame still 96/96. Full engine suite 66/66 in 328s (was 424s), so every 4x4-7x7 end-to-end solve still passes.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 -- F2L standard set complete
+
+- The speedsolving wiki F2L sheet parsed into 171 algs across its numbered groups. Gated every one through `buildF2L`: 35 groups had no case yet, 6 more dedupe to existing base cases ("same case as F2L ..."), so all 41 standard cases now have a numerically verified alg.
+- Appended one verified alg per uncovered group to the `F2L` table. The drill set grew 30 -> 65 distinct cases; the 12 rejections are all duplicates, none illegal. trainer/f2l tests 14/14, tsc clean.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

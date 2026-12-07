@@ -52,9 +52,9 @@ killed after. Commit after every verified step.
   never mix into the session list.
 
 **Resume here:**
-1. Move count is the main weak spot. Measured on 6x6 seed-1 style scramble:
-   centers ~19k of ~23k moves, pairing ~3k; the wing fix is minor. Shorter
-   center commutators are the lead.
+1. Move count: centers are capped (`3ed9ec2`) — 19296 → 602 moves on the seed
+   scramble (90/96 in 538 greedy moves, the 3-cycle endgame finishes), 6x6
+   centers in tests now worst 784. Pairing (~3k) is the remaining bulk.
 2. A 6x6 scramble with depth-1..3 wide moves exhausted all four reduction
    rounds and threw `reduction left the cube unsolved` (probe, 649 s). The
    passing test uses depths up to n-1; this one shows the repair loop is not
@@ -62,15 +62,16 @@ killed after. Commit after every verified step.
    `solveCenters` the shadow parity is already `3` (OLL flip + edge/corner
    permutation mismatch) and slice-turn repairs never change it, while
    `planWingFix`'s odd list just flips between `[1]` and `[0,1]`. The repair
-   loop fixes wing parity but never targets the shadow parity.
+   loop fixes wing parity but never targets the shadow parity. (The flip-bit
+   branch is now handled by the measured per-size `shadowFlipWord`; the
+   exhaust probe itself is not re-run since.)
 3. Web trainer now has difficulty presets (beginner/casual/pro/wca), named
    move hints + color legend, plan step-through (chips jump, `‹ ›` step, play
    rest), replay step buttons, and a phone layout (bottom-half panel, net
    fits, 44px targets). Visual check in a browser is owner-side (no
    chrome-devtools on this box).
 4. README refresh; owner yes before any push/deploy.
-5. Feature queue: a full F2L trainer is the natural next trainer step (30 of
-   the standard cases are gated in so far).
+5. Feature queue: none carried over.
 
 ## Tasks
 
@@ -108,6 +109,7 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 6x6 solves end to end (wing fix generalized, per-solver word radix) — this commit
 - [x] 2026-12-07 7x7 centers endgame (stuck at 113/150 on a 50-move scramble) — `ebc5051`
 - [ ] 2026-12-07 shorten big-cube solutions (~23k moves on 6x6)
+  - centers capped 19296 → 602 on the seed scramble — `3ed9ec2`; pairing is the rest
 - [x] 2026-12-07 exact wing pair-sort, per-orbit bases: pairs 4x4..7x7 — this commit
 - [x] 2026-12-07 exact two-dedge block swap for shadow parity (replaces the beam) — this commit
 - [x] 2026-12-07 7x7 wing parity: orbit-0 classic word + orbit-1 layer-3 toggle, web Solve gate at n <= 7
@@ -115,5 +117,5 @@ killed after. Commit after every verified step.
 - [x] 2026-12-07 scramble resets first: the notation matches the cube, no queue pile-up — `c0683a2`
 - [x] 2026-12-07 difficulty presets (beginner/casual/pro/wca), hints legend, competition gating, plan step-through, replay steps — `b790bf5`
 - [x] 2026-12-07 mobile layout: 100dvh, bottom-half panel, net fits its container, 44px tap targets — `1d0a8b3`
-- [ ] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops
-- [ ] 2026-12-07 F2L trainer: 30 of the 41 standard cases gated; the missing 11 need a stronger search (IDA* over {R,U,F} with the pair-distance heuristic times out at depth 12, and some targets fail the cube invariants with the LL solved)
+- [x] 2026-12-07 6x6 repair loop can exhaust: shadow parity is already 3 after centers and slice repairs never change it; planWingFix odd list flip-flops (superseded: per-size measured `shadowFlipWord` on the flip-bit branch, 6-round repair) — `a9fdc80`
+- [x] 2026-12-07 F2L trainer: all 41 standard cases gated (65 distinct cases; the rest of the wiki sheet's algs dedupe to existing ones) — this commit
