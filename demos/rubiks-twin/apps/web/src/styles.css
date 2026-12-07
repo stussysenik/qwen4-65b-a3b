@@ -108,6 +108,17 @@ aside {
   flex: 1;
 }
 
+.row.pad button {
+  flex: none;
+  min-width: 34px;
+  padding: 6px 8px;
+}
+
+.row.pad button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .speed {
   display: flex;
   align-items: center;

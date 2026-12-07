@@ -8,6 +8,8 @@ import { Net } from "./Net";
 
 const SIZES = [2, 3, 4, 5];
 const KEY_FACES: Record<string, number> = { u: 0, r: 1, f: 2, d: 3, l: 4, b: 5 };
+// WCA-style scramble lengths; 2x2 is random-state in competition, this is long enough to mix it.
+const SCRAMBLE_LEN: Record<number, number> = { 2: 11, 3: 20, 4: 40, 5: 60, 6: 80, 7: 100 };
 
 interface Group {
   name: string;
@@ -104,6 +106,8 @@ export default function App() {
   const [history, setHistory] = useState<Move[]>([]);
   const [solution, setSolution] = useState<Group[] | null>(null);
   const [speed, setSpeed] = useState(180);
+  const [depth, setDepth] = useState(1);
+  const [prime, setPrime] = useState(false);
   const [message, setMessage] = useState("");
   const [scrambleText, setScrambleText] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -194,6 +198,7 @@ export default function App() {
     setStartedAt(null);
     setLastMs(null);
     setInspectAt(null);
+    setDepth(1);
     setTimes(loadTimes(size));
     sceneRef.current?.build(size, s);
   };
@@ -202,7 +207,7 @@ export default function App() {
     const moves: Move[] = [];
     let last = -1;
     const maxDepth = Math.min(2, n - 1);
-    for (let k = 0; k < 20; k++) {
+    for (let k = 0; k < (SCRAMBLE_LEN[n] ?? 20); k++) {
       let face = Math.floor(Math.random() * 6);
       while (face === last) face = Math.floor(Math.random() * 6);
       const depth = n > 3 && Math.random() < 0.35 ? 1 + Math.floor(Math.random() * maxDepth) : 1;
@@ -253,8 +258,24 @@ export default function App() {
     enqueueUndo(inverse(last));
   };
 
-  const doMove = (face: number, prime: boolean): void => {
-    enqueue([{ face, depth: 1, turn: prime ? 2 : 0 }]);
+  const doMove = (face: number, primeMove = prime): void => {
+    enqueue([{ face, depth: Math.min(depth, Math.floor(n / 2)), turn: primeMove ? 2 : 0 }]);
+  };
+
+  const hintNow = (): void => {
+    try {
+      if (n === 3) {
+        const groups = solvePhases(stateRef.current).map((p) => ({ name: p.name, moves: p.moves.map(codeToMove) }));
+        setSolution(groups);
+        setMessage(groups.every((g) => g.moves.length === 0) ? "already solved" : "hint");
+      } else if (solvable) {
+        const moves = solveAny(stateRef.current, n);
+        setSolution([{ name: n === 2 ? "corners" : "solve", moves }]);
+        setMessage(moves.length === 0 ? "already solved" : "hint");
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    }
   };
 
   const penalize = (kind: "+2" | "dnf" | "del" | "clear"): void => {
@@ -321,6 +342,9 @@ export default function App() {
             <button onClick={solveNow} disabled={!solvable} title={solvable ? "" : "reduction solver for 5x5+ is next"}>
               Solve
             </button>
+            <button onClick={hintNow} disabled={!solvable}>Hint</button>
+          </div>
+          <div className="row">
             <button onClick={undo} disabled={!history.length || busy}>Undo</button>
             <button onClick={stop} disabled={!busy}>Stop</button>
           </div>
@@ -330,6 +354,21 @@ export default function App() {
               <input type="range" min={60} max={600} step={20} value={660 - speed} onChange={(e) => setSpeed(660 - Number(e.target.value))} />
             </label>
           </div>
+          <div className="row pad">
+            {["U", "R", "F", "D", "L", "B"].map((k, face) => (
+              <button key={k} onClick={() => doMove(face)}>{k}{prime ? "′" : ""}</button>
+            ))}
+            <button className={prime ? "on" : ""} onClick={() => setPrime(!prime)}>′</button>
+          </div>
+          {n > 2 && (
+            <div className="row">
+              <label className="speed">
+                Layer
+                <input type="range" min={1} max={Math.floor(n / 2)} value={Math.min(depth, Math.floor(n / 2))} onChange={(e) => setDepth(Number(e.target.value))} />
+                <span>{Math.min(depth, Math.floor(n / 2))}</span>
+              </label>
+            </div>
+          )}
           <div className="timer">
             <Clock startedAt={startedAt} lastMs={lastMs} inspectAt={inspectAt} />
             <div className="stats">
