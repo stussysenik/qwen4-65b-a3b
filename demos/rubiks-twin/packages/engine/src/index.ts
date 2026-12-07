@@ -1,5 +1,7 @@
 export * from "./core";
 export * from "./solve";
+export * from "./solve2";
+export * from "./any";
 export {
   Cube,
   createCube,
@@ -10,8 +12,9 @@ export {
   edgePositions,
   findCornerN,
   cornerOrientationN,
+  faceletAt as faceletAtN,
+  faceletWorld as faceletWorldN,
   type Move,
   type StateN,
   type PiecePosN,
 } from "./nxn";
-export * from "./solve2";
