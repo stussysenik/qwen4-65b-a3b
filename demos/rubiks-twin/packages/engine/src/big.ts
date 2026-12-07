@@ -457,24 +457,47 @@ export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (
 // ---- Edge pairing --------------------------------------------------------
 
 // Color pair of a piece: its two sticker colors, sorted, as lo*6+hi.
-export function pairLabels(state: StateN, positions: PiecePosN[]): Uint8Array {
+// Oriented labels append a flip bit: on odd cubes a wing can sit swapped
+// inside its dedge, and the shadow samples only one wing per group, so the
+// pairing itself must demand the orientation, not just the color pair.
+export function pairLabels(state: StateN, positions: PiecePosN[], oriented = false): Uint8Array {
   return Uint8Array.from(positions.map((p) => {
     const a = state[p.facelets[0]];
     const b = state[p.facelets[1]];
-    return a < b ? a * 6 + b : b * 6 + a;
+    const pair = a < b ? a * 6 + b : b * 6 + a;
+    return oriented ? pair * 2 + (a > b ? 1 : 0) : pair;
   }));
 }
 
 // Required pair at each position: the colors of the two faces it touches,
 // read from the (solved) centers so the target tracks the actual color scheme.
-export function pairTargets(state: StateN, positions: PiecePosN[], n: number): number[] {
+export function pairTargets(state: StateN, positions: PiecePosN[], n: number, oriented = false): number[] {
   const mid = Math.floor(n / 2);
   const centerColor = (face: number): number => state[face * n * n + mid * n + mid];
   return positions.map((p) => {
     const a = centerColor(faceOfFacelet(p.facelets[0], n));
     const b = centerColor(faceOfFacelet(p.facelets[1], n));
-    return a < b ? a * 6 + b : b * 6 + a;
+    const pair = a < b ? a * 6 + b : b * 6 + a;
+    return oriented ? pair * 2 + (a > b ? 1 : 0) : pair;
   });
+}
+
+// Oriented labels for the pairing search: every WING must show its dedge
+// face's color on that face. The midge is excluded -- it is a real 3x3 edge,
+// and the shadow solver flips those with outer turns.
+function orientedPair(state: StateN, positions: PiecePosN[], n: number): { labels: Uint8Array; target: number[] } {
+  const plain = pairLabels(state, positions);
+  const plainTarget = pairTargets(state, positions, n);
+  if (n % 2 === 0) return { labels: plain, target: plainTarget };
+  const oriented = pairLabels(state, positions, true);
+  const orientedTarget = pairTargets(state, positions, n, true);
+  const lineLen = n - 2;
+  const midgeSlot = (n - 3) / 2;
+  const isMidge = (i: number): boolean => i % lineLen === midgeSlot;
+  return {
+    labels: Uint8Array.from(plain.map((v, i) => (isMidge(i) ? v : oriented[i]))),
+    target: plainTarget.map((v, i) => (isMidge(i) ? v : orientedTarget[i])),
+  };
 }
 
 // Center-preserving conjugates s X s^-1: the slice moves edge pieces and the
@@ -583,9 +606,99 @@ export function aimBeam(
   return null;
 }
 
+// Bidirectional variant: the forward beam climbs toward the target while a
+// backward beam climbs from the target toward the start using inverse moves,
+// and the two meet in the middle. Doubles the reachable depth for the same
+// per-side width, which is what the 5x5 endgame needs.
+export function aimBeamBidir(
+  labels: Uint8Array,
+  target: number[],
+  aimed: Array<{ perm: Perm; seq: Seq }>,
+  width: number,
+  depth: number,
+): { seq: Seq; labels: Uint8Array } | null {
+  const L = labels.length;
+  const goal = Uint8Array.from(target);
+  const inv: Perm[] = aimed.map((c) => {
+    const q = new Uint16Array(c.perm.length);
+    for (let i = 0; i < c.perm.length; i++) q[c.perm[i]] = i;
+    return q;
+  });
+  const key = (a: Uint8Array): number => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < a.length; i++) {
+      h ^= a[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h;
+  };
+  interface Node { labels: Uint8Array; s: number; path: number[]; }
+  const expand = (frontier: Node[], perms: Perm[], want: Uint8Array): Node[] => {
+    const buckets: Array<{ seen: Set<number>; nodes: Node[] }> = Array.from({ length: L + 1 }, () => ({ seen: new Set(), nodes: [] }));
+    for (const node of frontier) for (let m = 0; m < perms.length; m++) {
+      const perm = perms[m];
+      const after = new Uint8Array(L);
+      let s = 0;
+      for (let i = 0; i < L; i++) {
+        const v = node.labels[perm[i]];
+        after[i] = v;
+        if (v === want[i]) s++;
+      }
+      const bucket = buckets[s];
+      if (bucket.nodes.length >= width) continue;
+      const k = key(after);
+      if (bucket.seen.has(k)) continue;
+      bucket.seen.add(k);
+      bucket.nodes.push({ labels: after, s, path: [...node.path, m] });
+    }
+    const next: Node[] = [];
+    for (let s = L; s >= 0 && next.length < width; s--) {
+      for (const node of buckets[s].nodes) {
+        if (next.length >= width) break;
+        next.push(node);
+      }
+    }
+    return next;
+  };
+  const half = Math.ceil(depth / 2);
+  const fwd = new Map<number, { labels: Uint8Array; path: number[] }>();
+  let frontier: Node[] = [{ labels, s: 0, path: [] }];
+  for (let d = 0; d < half; d++) {
+    frontier = expand(frontier, aimed.map((c) => c.perm), goal);
+    for (const node of frontier) fwd.set(key(node.labels), { labels: node.labels, path: node.path });
+    if (frontier.length === 0) return null;
+  }
+  frontier = [{ labels: goal, s: 0, path: [] }];
+  for (let d = 0; d < half; d++) {
+    frontier = expand(frontier, inv, labels);
+    for (const node of frontier) {
+      const hit = fwd.get(key(node.labels));
+      if (!hit || !hit.labels.every((v, i) => v === node.labels[i])) continue;
+      const seq: Seq = [];
+      for (const m of hit.path) seq.push(...aimed[m].seq);
+      for (let j = node.path.length - 1; j >= 0; j--) seq.push(...aimed[node.path[j]].seq);
+      return { seq, labels: Uint8Array.from(target) };
+    }
+    if (frontier.length === 0) return null;
+  }
+  return null;
+}
+
 // Pair every edge group: greedy over center-preserving candidates, then aimed
 // 3-cycles and a beam search for the remainder. Leaves at most a parity pair
 // for the shadow.
+// Repair the wing orientations the shadow cannot see: aim the library at the
+// oriented target from the already-paired state. Returns null when the parity
+// class blocks it (then an odd slice is needed first).
+function orientFix(cube: Cube, state: StateN, log?: (msg: string) => void): Seq | null {
+  const pos = edgePositions(cube.n);
+  const { labels, target } = orientedPair(state, pos, cube.n);
+  const lib = edgeLibrary(cube);
+  const close = aimBeam(labels, target, lib, 2000, 8) ?? aimBeamBidir(labels, target, lib, 1200, 12);
+  if (close && log) log(`orient fix ${close.seq.length} moves`);
+  return close ? close.seq : null;
+}
+
 // The center-preserving edge library: slices conjugated by face sequences.
 export function edgeLibrary(cube: Cube): Candidate[] {
   const pos = edgePositions(cube.n);
@@ -615,13 +728,25 @@ export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (ms
   };
   const cands = edgeLibrary(cube);
   const good = (label: number, i: number): boolean => label === target[i];
-  const g = greedy(labels, cands, { score, good, partial: true });
-  let seq: Seq = g.seq;
-  let cur = g.labels;
-  if (log) log(`edges greedy ${score(cur)}/${pos.length} cands ${cands.length}`);
-  if (score(cur) < pos.length) {
+  let seq: Seq = [];
+  let cur = labels;
+  for (let attempt = 0; attempt < 3 && score(cur) < pos.length; attempt++) {
+    if (attempt > 0) {
+      // Every library move is even per orbit, so an odd leftover on the midge
+      // orbit is unreachable. A face quarter turn is odd there, so it moves
+      // the state into a reachable class and the pairing restarts.
+      const u: Seq = [{ face: 0, depth: 1, turn: attempt - 1 }];
+      seq = [...seq, ...u];
+      cur = apply(cur, positionPerm(cube, pos, u));
+      if (log) log(`edges escape ${score(cur)}/${pos.length}`);
+    }
+    const g = greedy(cur, cands, { score, good, partial: true });
+    seq = [...seq, ...g.seq];
+    cur = g.labels;
+    if (log) log(`edges greedy ${score(cur)}/${pos.length} cands ${cands.length}`);
+    if (score(cur) === pos.length) break;
     // Aim every library move and let the closure search close.
-    const close = aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8);
+    const close = aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8) ?? aimBeamBidir(cur, target, cands, 1500, n <= 4 ? 10 : 12);
     if (close) {
       seq = [...seq, ...close.seq];
       cur = close.labels;
@@ -725,32 +850,39 @@ export function solveBig(cube: Cube, state: StateN, log?: (msg: string) => void)
   push(solveCenters(cube, s, false, log));
   push(solveEdges(cube, s, false, log));
 
-  // Even cubes can reduce into a shadow with OLL/PLL parity. Two primitives:
-  // - bit 2 (flipped dedge): one slice quarter turn is odd on every edge
-  //   orbit, then a center re-solve and re-pairing restore everything else.
-  // - bit 1 (corner/edge perm mismatch): needs an EVEN wing move that swaps
-  //   two dedges -- the library conjugates are even per orbit, so a beam aims
-  //   them at the swapped pairing target.
+  // Reduce until the CUBE, not just the shadow, is solved. The loop repairs
+  // the shadow's parity bits first, solves the shadow, and verifies the real
+  // cube; a mismatch means a wing sits swapped inside its paired dedge (the
+  // shadow samples one wing and cannot see it), which one odd slice plus a
+  // re-reduction toggles.
+  const solved = createCube(n);
   for (let round = 0; round < 4; round++) {
     const bad = shadowParity(shadowOf(s, n));
-    if (bad === 0) break;
     if (log) log(`shadow parity ${bad} round ${round}`);
     if (bad & 2) {
       push(sliceTurn(1, 2, 0));
       push(solveCenters(cube, s, false, log));
       push(solveEdges(cube, s, false, log));
-    } else {
+      continue;
+    }
+    if (bad & 1) {
       push(dedgeSwap(cube, s, log));
       push(solveCenters(cube, s, false, log));
+      continue;
     }
+    for (const phase of solvePhases(shadowOf(s, n))) {
+      push(phase.moves.map((code) => ({ face: Math.floor(code / 3), depth: 1, turn: code % 3 })));
+    }
+    if (s.every((v, i) => v === solved[i])) return out;
+    if (log) log(`shadow clean but cube unsolved round ${round}`);
+    const of = orientFix(cube, s, log);
+    if (of) {
+      push(of);
+      continue;
+    }
+    push(sliceTurn(1, 2, 0));
+    push(solveCenters(cube, s, false, log));
+    push(solveEdges(cube, s, false, log));
   }
-  const bad = shadowParity(shadowOf(s, n));
-  if (bad !== 0) throw new Error(`shadow parity persists (${bad})`);
-
-  for (const phase of solvePhases(shadowOf(s, n))) {
-    push(phase.moves.map((code) => ({ face: Math.floor(code / 3), depth: 1, turn: code % 3 })));
-  }
-  const solved = createCube(n);
-  if (!s.every((v, i) => v === solved[i])) throw new Error("reduction left the cube unsolved");
-  return out;
+  throw new Error("reduction left the cube unsolved");
 }

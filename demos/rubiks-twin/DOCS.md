@@ -17,17 +17,20 @@ killed after. Commit after every verified step.
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
-- Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 endgame
-  still misses (beam over the candidate library), 6/7 untested.
+- Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 pairs on
+  seeds 1-3 (bidirectional beam + odd-class escape), 6/7 untested.
 - Reduction: 4x4 solves end to end (`solveBig` = centers + pairing + parity
   repair + 3x3 shadow), seeds 1-4 green, ~1-1.5 s each.
 - Web app `apps/web` typechecks and builds; sizes 2/3/4/5 offered, Solve
   enabled only for 2/3 until `solveAny` is exercised from the app.
 
 **Resume here:**
-1. Close the 5x5 edge endgame (better beam ranking / heuristic), then 6/7.
-2. Enable Solve for 4x4 in the web app and oracle-test `solveAny` per size.
-3. Extend web `SIZES` to 6/7 once supported; README refresh.
+1. 5x5 parity: after pairing, whole dedges can be flipped (both wings
+   swapped) and the shadow samples only the midge. `orientFix` misses;
+   the slice primitive recreates the flips. Needs a real wing-flip repair.
+2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
+3. Speedcubing features: scramble, timer, move history, stats in the web app.
+4. Extend web `SIZES` to 6/7 once supported; README refresh.
 
 ## Tasks
 
@@ -44,3 +47,5 @@ killed after. Commit after every verified step.
 - [ ] shadow + parity stage, `solveAny` for n=4+
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
 - [x] 2026-12-07 4x4 solves end to end (parity repair + shadow) — this commit
+- [x] 2026-12-07 bidirectional edge beam + odd-class escapes (5x5 pairs) — this commit
+- [ ] 2026-12-07 5x5 wing-flip parity repair (parked)

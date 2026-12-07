@@ -142,3 +142,12 @@ Model: SubQ Savant 1.4 Free (opencode)
 - Web `Solve` still gates 4x4+ until `solveAny` is exercised from the app; 5x5 edge endgame remains open.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — wider edge-pairing search; 5x5 parity parked
+
+- `aimBeamBidir`: forward beam from the arrangement, backward beam from the target with inverse candidate perms, meet on FNV hashes with full-label verification. On 5x5 it closes pairing where the one-way beam missed (seeds 1 and 2 hit 36/36 directly).
+- Odd leftovers are a reachability wall: every library move is even per orbit, so an odd leftover class can never reach the target. `solveEdges` now takes a face quarter turn (odd on the midge orbit) as an escape and retries the pairing, up to 3 attempts. All three 5x5 seeds fully pair.
+- `solveBig` now verifies the real cube after the shadow solve, not just the shadow. On 5x5 the pairing can leave whole dedges flipped -- both wings swapped -- which the shadow cannot see because it samples the midge. One odd slice plus a re-reduction toggles the class, but the re-pairing recreates the flips, so 5x5 still throws after 4 rounds. 4x4 stays green end to end.
+- `orientFix` (oriented wing target, midge excluded) misses on 5x5, so the flip repair is parked with the parity problem, not solved.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)
