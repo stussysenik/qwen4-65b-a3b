@@ -20,3 +20,4 @@ export {
   type PiecePosN,
 } from "./nxn";
 export * from "./big";
+export * from "./trainer";

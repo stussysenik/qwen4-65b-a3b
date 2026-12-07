@@ -198,3 +198,13 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Verified with `pnpm --filter @rubiks/web build` (tsc --noEmit + vite build).
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 - drill gate: LL alg verification in the engine
+
+- `packages/engine/src/trainer.ts`: `parseAlg` (WCA tokens on n x n: faces, wide, M/E/S, x/y/z) and `buildDrill`, which only offers an alg as a drill case after the engine proves it numerically: centers and first two layers untouched, optional orientation check for PLL-style entries, inverse-alg roundtrip, and distinctness modulo AUF.
+- A case is the double coset `<U> alg^-1 <U>` (AUF before and after), keyed by the minimum state string over all 16 members - computed from the moves because a trailing AUF is right-multiplication on the case state.
+- One-sided orientation is a per-entry flag: OLL algs leave the last layer unoriented by design, so `permOnly` (true for the PLL set) demands it and OLL entries only need LL pieces.
+- 7 trainer tests: notation parsing incl. rotation direction, T perm accepted, U-only and F2L-breaking algs rejected, Sune accepted, AUF duplicates collapse, all 21 PLL algs pass the gate.
+- Verified with `pnpm --filter @rubiks/engine test`: 42 passed across 12 files.
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

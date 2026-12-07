@@ -1,0 +1,189 @@
+import { CORNER_POSITIONS, EDGE_POSITIONS, SOLVED } from "./core";
+import { Cube, createCube, type Move, type StateN } from "./nxn";
+
+// A drill case is only offered after checkLL proves, numerically, that its alg
+// is a legal last-layer operation: first two layers intact, LL pieces oriented,
+// and the inverse alg sets up a state the alg solves. A remembered alg is a
+// rumour until the engine confirms it.
+
+const FACE_OF: Record<string, number> = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
+const OPPOSITE = [3, 4, 5, 0, 1, 2];
+
+function invert(m: Move): Move {
+  return { face: m.face, depth: m.depth, turn: m.turn === 0 ? 2 : m.turn === 2 ? 0 : 1 };
+}
+
+function expand(base: Move[], turn: number): Move[] {
+  if (turn === 0) return base;
+  if (turn === 1) return [...base, ...base];
+  return [...base].reverse().map(invert);
+}
+
+// WCA-style tokens on an n x n cube: U D L R F B, wide u d l r f b (outer two
+// layers), slices M E S, rotations x y z, each with ' or 2.
+export function parseAlg(src: string, n = 3): Move[] {
+  const out: Move[] = [];
+  for (const token of src.trim().split(/\s+/)) {
+    if (!token) continue;
+    const c = token[0];
+    const suffix = token.slice(1);
+    if (suffix !== "" && suffix !== "'" && suffix !== "2") throw new Error(`bad token: ${token}`);
+    const turn = suffix === "2" ? 1 : suffix === "'" ? 2 : 0;
+    const upper = c.toUpperCase();
+    const face = FACE_OF[upper];
+    if (face !== undefined && c === upper) {
+      out.push(...expand([{ face, depth: 1, turn: 0 }], turn));
+    } else if (face !== undefined) {
+      if (n < 2) throw new Error(`wide move on 1x1: ${token}`);
+      out.push(...expand([{ face, depth: 2, turn: 0 }], turn));
+    } else if (upper === "X" || upper === "Y" || upper === "Z") {
+      const axis = [1, 0, 2]["XYZ".indexOf(upper)];
+      out.push(...expand([{ face: axis, depth: n - 1, turn: 0 }, { face: OPPOSITE[axis], depth: 1, turn: 2 }], turn));
+    } else if (upper === "M" || upper === "E" || upper === "S") {
+      // M follows L, E follows D, S follows F: the wide turn minus the outer face.
+      const follow = upper === "M" ? 4 : upper === "E" ? 3 : 2;
+      out.push(...expand([{ face: follow, depth: 2, turn: 0 }, { face: follow, depth: 1, turn: 2 }], turn));
+    } else {
+      throw new Error(`bad token: ${token}`);
+    }
+  }
+  return out;
+}
+
+export interface DrillEntry {
+  name: string;
+  alg: string;
+  /** True for PLL-style algs: the last layer must stay oriented (pure permutation). */
+  permOnly?: boolean;
+}
+
+export interface DrillCase {
+  name: string;
+  alg: string;
+  moves: Move[];
+  /** The case the user must solve: alg' applied to a solved cube. */
+  caseState: StateN;
+  /** Canonical signature modulo a leading AUF (U rotation). */
+  key: string;
+}
+
+export interface DrillBuild {
+  cases: DrillCase[];
+  rejected: Array<{ name: string; why: string }>;
+}
+
+const isLL = (facelets: readonly number[]): boolean => facelets.some((fl) => Math.floor(fl / 9) === 0);
+
+export function buildDrill(entries: readonly DrillEntry[]): DrillBuild {
+  const cube = new Cube(3);
+  const solved = createCube(3);
+  const same = (a: StateN, b: StateN): boolean => a.every((v, i) => v === b[i]);
+  // AUF normalization is one-sided (the min over U rotations); two algs for the
+  // same case differing by a trailing U are distinct keys, which is acceptable:
+  // the gate is a filter, not a case classifier.
+  const keyOf = (s: StateN): string => {
+    let best = "";
+    let t = s;
+    for (let k = 0; k < 4; k++) {
+      const str = Array.from(t).join(",");
+      if (k === 0 || str < best) best = str;
+      t = cube.apply(t, { face: 0, depth: 1, turn: 0 });
+    }
+    return best;
+  };
+  const solvedKey = keyOf(solved);
+  const check = (s: StateN, permOnly: boolean): string | null => {
+    for (let f = 0; f < 6; f++) if (s[f * 9 + 4] !== SOLVED[f * 9 + 4]) return `center ${"URFDLB"[f]} moved`;
+    for (const p of CORNER_POSITIONS) {
+      const fl = p.facelets;
+      if (!isLL(fl)) {
+        if (fl.some((i) => s[i] !== SOLVED[i])) return "corner outside the last layer";
+      } else if (permOnly) {
+        const u = fl.find((i) => Math.floor(i / 9) === 0)!;
+        if (s[u] !== SOLVED[u]) return "last-layer corner twisted";
+      }
+    }
+    for (const p of EDGE_POSITIONS) {
+      const fl = p.facelets;
+      if (!isLL(fl)) {
+        if (fl.some((i) => s[i] !== SOLVED[i])) return "edge outside the last layer";
+      } else if (permOnly) {
+        const u = fl.find((i) => Math.floor(i / 9) === 0)!;
+        if (s[u] !== SOLVED[u]) return "last-layer edge flipped";
+      }
+    }
+    if (keyOf(s) === solvedKey) return "no case (solved up to AUF)";
+    return null;
+  };
+  const cases: DrillCase[] = [];
+  const rejected: DrillBuild["rejected"] = [];
+  const byKey = new Map<string, string>();
+  for (const entry of entries) {
+    let moves: Move[];
+    try {
+      moves = parseAlg(entry.alg);
+    } catch (e) {
+      rejected.push({ name: entry.name, why: `parse: ${(e as Error).message}` });
+      continue;
+    }
+    const s = cube.applyAll(solved, moves);
+    const why = check(s, entry.permOnly === true);
+    if (why !== null) {
+      rejected.push({ name: entry.name, why });
+      continue;
+    }
+    const inv = [...moves].reverse().map(invert);
+    const caseState = cube.applyAll(solved, inv);
+    if (!same(cube.applyAll(caseState, moves), solved)) {
+      rejected.push({ name: entry.name, why: "roundtrip failed" });
+      continue;
+    }
+    // AUF before and after are left and right multiplication, so the case is
+    // the double coset <U> alg^-1 <U>; generate all 16 members from the moves.
+    const us = (k: number): Move[] => Array.from({ length: k }, () => ({ face: 0, depth: 1, turn: 0 }));
+    let key = "";
+    for (let b = 0; b < 4; b++) {
+      for (let a = 0; a < 4; a++) {
+        const str = Array.from(cube.applyAll(solved, [...us(b), ...inv, ...us(a)])).join(",");
+        if (key === "" || str < key) key = str;
+      }
+    }
+    const dup = byKey.get(key);
+    if (dup !== undefined) {
+      rejected.push({ name: entry.name, why: `same case as ${dup}` });
+      continue;
+    }
+    byKey.set(key, entry.name);
+    cases.push({ name: entry.name, alg: entry.alg, moves, caseState, key });
+  }
+  return { cases, rejected };
+}
+
+// Standard PLL algs. Names are labels: the gate proves each alg is a legal LL
+// permutation and that cases are distinct up to AUF, not that the label is
+// official -- a legal but mislabeled alg passes, so treat names as best effort.
+const PLL: Array<[string, string]> = [
+  ["Aa", "x R' U R' D2 R U' R' D2 R2 x'"],
+  ["Ab", "x R2 D2 R U R' D2 R U' R x'"],
+  ["E", "x' R U' R' D R U R' D' R U R' D R U' R' D' x"],
+  ["F", "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"],
+  ["Ga", "R2 U R' U R' U' R U' R2 U' D R' U R D'"],
+  ["Gb", "R' U' R U D' R2 U R' U R U' R U' R2 D"],
+  ["Gc", "R2 U' R U' R U R' U R2 U D' R U' R' D"],
+  ["Gd", "R U R' U' D R2 U' R U' R' U R' U R2 D'"],
+  ["H", "M2 U M2 U2 M2 U M2"],
+  ["Ja", "R' U L' U2 R U' R' U2 R L"],
+  ["Jb", "R U R' F' R U R' U' R' F R2 U' R' U'"],
+  ["Na", "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"],
+  ["Nb", "R' U R U' R' F' U' F R U R' F R' F' R U' R"],
+  ["Ra", "R U' R' U' R U R D R' U' R D' R' U2 R'"],
+  ["Rb", "R' U2 R U2 R' F R U R' U' R' F' R2"],
+  ["T", "R U R' U' R' F R2 U' R' U' R U R' F'"],
+  ["Ua", "R U' R U R U R U' R' U' R2"],
+  ["Ub", "R2 U R U R' U' R' U' R' U R'"],
+  ["V", "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2"],
+  ["Y", "F R U' R' U' R U R' F' R U R' U' R' F R F'"],
+  ["Z", "M' U M2 U M2 U M' U2 M2"],
+];
+
+export const PLL_CASES: DrillEntry[] = PLL.map(([name, alg]) => ({ name, alg, permOnly: true }));
