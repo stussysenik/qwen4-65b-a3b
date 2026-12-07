@@ -171,3 +171,14 @@ Model-Attribution: SubQ Savant 1.4 Free (opencode)
 - Blocked: finding the odd-slice + center-restoration fixer needs a smarter structured derivation than beam search or local search, and this session's budget is spent. Recorded so the next session does not redo it.
 
 Model-Attribution: SubQ Savant 1.4 Free (opencode)
+
+## 2026-12-07 — 5x5 wing residual measured exactly (parity endgame parked)
+
+- Rebuilt the orbit instrument on trustworthy keys (piece identity keyed from the SOLVED state, sorted colors): one R quarter turn is a 4-cycle in wingL, wingR, midge and corner. Every parity number measured before that fix is void.
+- End-to-end 5x5 (centers + pairing + shadow solve): residual is 24 facelets = 6 flipped dedges, each dedge's two wing stickers swapped (e.g. `13` <-> `31`). All orbit parities are even. A flipped dedge is a cross-orbit wing swap, so the earlier "odd wing permutation" claim was an artifact of the broken instrument.
+- Cause: `solveEdges` pairs on sorted color pairs, so wings may pair in either order. The even case is fixable by oriented pairing; only a genuinely odd case needs the classic odd-slice + center-restoration algorithm.
+- Classic alg variants in a gauge-corrected frame: `classic-inv` yields (wingL,wingR,midge,corner) = (1,1,1,1) but leaves 22 center facelets wrong; applied in the pipeline the diff went 135 -> 59 -> 20, i.e. worse. W^2 does not restore centers (centerBad 37), so it is not an involution on centers and cannot be squared into a pair-flip primitive.
+- Beam on an exact 2-dedge-flip target over `edgeLibrary` misses at 10000x16. An even-slice family scan `S D S D ... S` (4^8 variants, exact facelet-diff criterion) found 0 hits.
+- 16 scratch tests moved out of the repo to `$TMPDIR/opencode/rubiks-parity-scratch/`; the orbit instrument stays as an asserting test (`orbit-debug.test.ts`).
+
+Model-Attribution: SubQ Savant 1.4 Free (opencode)

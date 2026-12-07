@@ -13,7 +13,7 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `2ffd5b9` + this entry):**
+**State as of 2026-12-07 (tip `009c446` + this entry):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
@@ -31,12 +31,16 @@ killed after. Commit after every verified step.
   (live 3x3 phase hints), keyboard moves.
 
 **Resume here:**
-1. 5x5 parity: a dedge flip is an ODD wing permutation, and every library
-   move is even per orbit, so no center-preserving conjugate can ever fix
-   it; the repair must contain an odd slice turn plus center restoration
-   (the classic OLL parity alg). `orientFix` misses for that reason.
+1. 5x5 wings: after centers + pairing + shadow solve the residual is 24
+   facelets = 6 flipped dedges (wing stickers swapped within a dedge), all
+   orbit parities even. Cause: `solveEdges` pairs on sorted color pairs, so
+   wings may pair in either order. Lead: oriented pairing fixes the even
+   case; only a genuinely odd case needs the classic odd-slice + center
+   restoration alg. The 2-dedge-flip beam and an even-slice family scan both
+   miss, and `W^2` does not restore centers, so no known primitive exists yet.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
 3. README refresh; owner yes before any push/deploy.
+4. Scratch parity tests live in `$TMPDIR/opencode/rubiks-parity-scratch/`.
 
 ## Tasks
 
@@ -54,7 +58,7 @@ killed after. Commit after every verified step.
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
 - [x] 2026-12-07 4x4 solves end to end (parity repair + shadow) — this commit
 - [x] 2026-12-07 bidirectional edge beam + odd-class escapes (5x5 pairs) — this commit
-- [ ] 2026-12-07 5x5 wing-flip parity repair (parked; needs odd-slice + center restoration)
+- [ ] 2026-12-07 5x5 wing-flip repair (parked; residual = 6 flipped dedges, even parities, oriented pairing is the lead)
 - [x] 2026-12-07 solve timer with per-size persistence — `7b48fe3`
 - [x] 2026-12-07 WCA inspection (+2/DNF) and Space control — `9baf9e6`
 - [x] 2026-12-07 solve session management (+2/DNF/del/clear) — `6c53f61`
