@@ -13,7 +13,7 @@ Vercel. No push/deploy without owner yes.
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `c6d265d` + working tree):**
+**State as of 2026-12-07 (tip `7081b39`):**
 - 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
 - Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
 - Centers solved for 4..7 (`solveCenters`, big.test.ts).
@@ -21,16 +21,22 @@ killed after. Commit after every verified step.
   seeds 1-3 (bidirectional beam + odd-class escape), 6/7 untested.
 - Reduction: 4x4 solves end to end (`solveBig` = centers + pairing + parity
   repair + 3x3 shadow), seeds 1-4 green, ~1-1.5 s each.
-- Web app `apps/web` typechecks and builds; sizes 2/3/4/5 offered, Solve
-  enabled only for 2/3 until `solveAny` is exercised from the app.
+- Web app `apps/web` typechecks and builds; sizes 2..7 offered, Solve/Hint
+  enabled for 2/3/4 (the sizes `solveAny` supports), disabled with a reason
+  for 5+.
+- Speedcubing layer in the web app: scramble notation, WCA inspection
+  (15s, +2/DNF), smart timer (starts on first move, stops on solved),
+  best/ao5/ao12 persisted per size, +2/DNF/delete/clear on the last solve,
+  times chart, move pad with layer depth, undo, replay scrubber, coach mode
+  (live 3x3 phase hints), keyboard moves.
 
 **Resume here:**
-1. 5x5 parity: after pairing, whole dedges can be flipped (both wings
-   swapped) and the shadow samples only the midge. `orientFix` misses;
-   the slice primitive recreates the flips. Needs a real wing-flip repair.
+1. 5x5 parity: a dedge flip is an ODD wing permutation, and every library
+   move is even per orbit, so no center-preserving conjugate can ever fix
+   it; the repair must contain an odd slice turn plus center restoration
+   (the classic OLL parity alg). `orientFix` misses for that reason.
 2. 6x6: edge pairing beam needs a wider budget (stuck at 35-36/48).
-3. Speedcubing features: scramble, timer, move history, stats in the web app.
-4. Extend web `SIZES` to 6/7 once supported; README refresh.
+3. README refresh; owner yes before any push/deploy.
 
 ## Tasks
 
@@ -48,4 +54,11 @@ killed after. Commit after every verified step.
 - [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy
 - [x] 2026-12-07 4x4 solves end to end (parity repair + shadow) — this commit
 - [x] 2026-12-07 bidirectional edge beam + odd-class escapes (5x5 pairs) — this commit
-- [ ] 2026-12-07 5x5 wing-flip parity repair (parked)
+- [ ] 2026-12-07 5x5 wing-flip parity repair (parked; needs odd-slice + center restoration)
+- [x] 2026-12-07 solve timer with per-size persistence — `7b48fe3`
+- [x] 2026-12-07 WCA inspection (+2/DNF) and Space control — `9baf9e6`
+- [x] 2026-12-07 solve session management (+2/DNF/del/clear) — `6c53f61`
+- [x] 2026-12-07 move pad with layer depth, WCA scramble lengths, Hint — `0465042`
+- [x] 2026-12-07 all sizes 2..7 playable in the web app — `aff3755`
+- [x] 2026-12-07 replay scrubber (view-only state reconstruction) — `046eeda`
+- [x] 2026-12-07 coach mode (live 3x3 phase hints) + times chart — `7081b39`
