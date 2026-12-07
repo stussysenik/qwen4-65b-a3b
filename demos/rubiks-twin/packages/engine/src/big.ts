@@ -10,6 +10,7 @@ import {
   Cube,
   createCube,
   centerPositions,
+  edgePositions,
   faceOfFacelet,
   type Move,
   type Perm,
@@ -449,4 +450,178 @@ export function solveCenters(cube: Cube, state: StateN, partial = false, log?: (
   }
   if (opts.score(labels) < labels.length && !partial) throw new Error(`centers stuck at ${opts.score(labels)}/${labels.length}`);
   return out;
+}
+
+// ---- Edge pairing --------------------------------------------------------
+
+// Color pair of a piece: its two sticker colors, sorted, as lo*6+hi.
+export function pairLabels(state: StateN, positions: PiecePosN[]): Uint8Array {
+  return Uint8Array.from(positions.map((p) => {
+    const a = state[p.facelets[0]];
+    const b = state[p.facelets[1]];
+    return a < b ? a * 6 + b : b * 6 + a;
+  }));
+}
+
+// Required pair at each position: the colors of the two faces it touches,
+// read from the (solved) centers so the target tracks the actual color scheme.
+export function pairTargets(state: StateN, positions: PiecePosN[], n: number): number[] {
+  const mid = Math.floor(n / 2);
+  const centerColor = (face: number): number => state[face * n * n + mid * n + mid];
+  return positions.map((p) => {
+    const a = centerColor(faceOfFacelet(p.facelets[0], n));
+    const b = centerColor(faceOfFacelet(p.facelets[1], n));
+    return a < b ? a * 6 + b : b * 6 + a;
+  });
+}
+
+// Center-preserving conjugates s X s^-1: the slice moves edge pieces and the
+// face sequence brings the centers back, so only edges end up permuted.
+export function buildEdgeCandidates(cube: Cube, positions: PiecePosN[], slices: Seq[], xs: Seq[]): Candidate[] {
+  const faceletToPos = new Map<number, number>();
+  positions.forEach((p, i) => p.facelets.forEach((fl) => faceletToPos.set(fl, i)));
+  const centers = centerPositions(cube.n);
+  const solved = createCube(cube.n);
+  const out: Candidate[] = [];
+  const seenPerm = new Set<string>();
+  for (const s of slices) {
+    const si = invertSeq(s);
+    for (const x of xs) {
+      const seq = [...s, ...x, ...si];
+      // Centers must return to their face (as colors, not necessarily as
+      // pieces: the classic pairing and parity algorithms cycle same-colored
+      // centers).
+      const after = cube.applyAll(solved, seq);
+      if (!centers.every((p) => p.facelets.every((fl) => after[fl] === solved[fl]))) continue;
+      const fp = faceletPermOf(cube, seq);
+      const perm = piecePerm(positions, fp, faceletToPos);
+      if (!perm.every((v) => v !== 65535)) continue;
+      const pk = perm.join(",");
+      if (seenPerm.has(pk)) continue;
+      seenPerm.add(pk);
+      out.push({ seq, perm });
+    }
+  }
+  return out;
+}
+
+// Endgame beam over aimed library moves. A move can temporarily break good
+// positions, so states are ranked by how many positions match their target,
+// deduped by their label arrangement, and only the best `width` survive each
+// level. Nodes keep parent links, never copied sequences.
+export function aimBeam(
+  labels: Uint8Array,
+  target: number[],
+  aimed: Array<{ perm: Perm; seq: Seq }>,
+  width: number,
+  depth: number,
+): { seq: Seq; labels: Uint8Array } | null {
+  const L = labels.length;
+  const score = (a: Uint8Array): number => {
+    let k = 0;
+    for (let i = 0; i < L; i++) if (a[i] === target[i]) k++;
+    return k;
+  };
+  interface Node {
+    labels: Uint8Array;
+    s: number;
+    parent: Node | null;
+    move: number;
+  }
+  const start = score(labels);
+  void start;
+  // FNV-1a over the labels: a collision only prunes one state, and numbers keep
+  // the per-level set small enough for a wide beam.
+  const key = (a: Uint8Array): number => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < a.length; i++) {
+      h ^= a[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h;
+  };
+  let frontier: Node[] = [{ labels, s: start, parent: null, move: -1 }];
+  for (let d = 0; d < depth; d++) {
+    // Score buckets instead of a full sort: one pass, and each bucket dedupes
+    // itself, so memory stays (L+1) x width no matter how wide the beam is.
+    const buckets: Array<{ seen: Set<number>; nodes: Node[] }> = Array.from({ length: L + 1 }, () => ({ seen: new Set(), nodes: [] }));
+    for (const node of frontier) {
+      for (let m = 0; m < aimed.length; m++) {
+        const perm = aimed[m].perm;
+        const after = new Uint8Array(L);
+        let s = 0;
+        for (let i = 0; i < L; i++) {
+          const v = node.labels[perm[i]];
+          after[i] = v;
+          if (v === target[i]) s++;
+        }
+        const bucket = buckets[s];
+        if (bucket.nodes.length >= width) continue;
+        const k = key(after);
+        if (bucket.seen.has(k)) continue;
+        bucket.seen.add(k);
+        const child: Node = { labels: after, s, parent: node, move: m };
+        if (s === L) {
+          const seq: Seq = [];
+          for (let c: Node | null = child; c && c.parent; c = c.parent) seq.unshift(...aimed[c.move].seq);
+          return { seq, labels: after };
+        }
+        bucket.nodes.push(child);
+      }
+    }
+    frontier = [];
+    for (let s = L; s >= 0 && frontier.length < width; s--) {
+      for (const node of buckets[s].nodes) {
+        if (frontier.length >= width) break;
+        frontier.push(node);
+      }
+    }
+    if (frontier.length === 0) return null;
+  }
+  return null;
+}
+
+// Pair every edge group: greedy over center-preserving candidates, then aimed
+// 3-cycles and a beam search for the remainder. Leaves at most a parity pair
+// for the shadow.
+export function solveEdges(cube: Cube, state: StateN, partial = false, log?: (msg: string) => void): Move[] {
+  const n = cube.n;
+  const pos = edgePositions(n);
+  if (pos.length === 0) return [];
+  const labels = pairLabels(state, pos);
+  const target = pairTargets(state, pos, n);
+  const score = (after: Uint8Array): number => {
+    let k = 0;
+    for (let i = 0; i < after.length; i++) if (after[i] === target[i]) k++;
+    return k;
+  };
+  const slices: Seq[] = [];
+  for (let face = 0; face < 6; face++) for (let depth = 2; depth < n; depth++) for (const turn of [0, 1]) slices.push(sliceTurn(face, depth, turn));
+  const faces: Move[][] = [];
+  for (let face = 0; face < 6; face++) for (const turn of [0, 1]) faces.push([{ face, depth: 1, turn }]);
+  const xs: Seq[] = [...faces];
+  for (const f of faces) for (const g of faces) {
+    if (g[0].face === f[0].face) continue;
+    xs.push([...f, ...g, ...invertSeq(f)]);
+    xs.push(commutator(f, g));
+  }
+  const cands = buildEdgeCandidates(cube, pos, slices, xs);
+  const good = (label: number, i: number): boolean => label === target[i];
+  const g = greedy(labels, cands, { score, good, partial: true });
+  let seq: Seq = g.seq;
+  let cur = g.labels;
+  if (log) log(`edges greedy ${score(cur)}/${pos.length} cands ${cands.length}`);
+  if (score(cur) < pos.length) {
+    // Aim every library move with a setup and let the closure search close.
+    const setups: Seq[] = faces.map((f) => f as Seq);
+    for (const f of faces) for (const g of faces) setups.push([...f, ...g]);
+    const close = aimBeam(cur, target, cands, n <= 4 ? 2000 : 2600, 8);
+    if (close) {
+      seq = [...seq, ...close.seq];
+      cur = close.labels;
+    }
+    if (log) log(`edges beam ${close ? "hit" : "miss"} ${score(cur)}/${pos.length}`);
+  }
+  if (score(cur) < pos.length && !partial) throw new Error(`edges stuck at ${score(cur)}/${pos.length}`);
+  return seq;
 }

@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
-  Cube, createCube, mulberry32, solveCenters, centerPositions,
+  Cube, createCube, mulberry32, solveCenters, centerPositions, edgePositions,
   type Move, type StateN,
 } from "../src";
+import { solveEdges, pairLabels, pairTargets } from "../src/big";
 
 function scramble(cube: Cube, seed: number, len: number): StateN {
   const rng = mulberry32(seed);
@@ -42,4 +43,20 @@ describe("centers", () => {
       console.log(`${n}x${n} centers x${seeds} total=${Date.now() - t0}ms worst=${worst} moves`);
     }, 120000);
   }
+});
+
+describe("edges", () => {
+  it("pairs every edge on 4x4", () => {
+    const cube = new Cube(4);
+    const pos = edgePositions(4);
+    for (let seed = 1; seed <= 3; seed++) {
+      let state = scramble(cube, seed, 30);
+      state = cube.applyAll(state, solveCenters(cube, state));
+      const moves = solveEdges(cube, state);
+      state = cube.applyAll(state, moves);
+      const labels = pairLabels(state, pos);
+      const target = pairTargets(state, pos, 4);
+      expect(pos.every((_, i) => labels[i] === target[i]), `seed ${seed}`).toBe(true);
+    }
+  }, 300000);
 });

@@ -121,3 +121,12 @@
 
 - Owner authorized the push this turn ("push everything to remote"); origin = https://github.com/stussysenik/qwen4-65b-a3b.git, branch main
 - Committed the tuning sweep, the harness wiring and the wrappers as one working state
+
+## 2026-12-07 — edge pairing on 4x4
+
+Model: SubQ Savant 1.4 Free (opencode)
+
+- `edgePositions` only returned the 12 outer edge slots; wings were missing. It now enumerates every edge piece (n-2 per edge line), so n=3 still yields 12.
+- The pairing endgame is a beam over the center-color-preserving candidate library (score buckets + per-bucket dedupe keep it memory-bounded; FNV keys instead of strings).
+- 4x4 now fully pairs all 12 edge groups after centers; covered by `test/big.test.ts` ("pairs every edge on 4x4").
+- 5x5 endgame still misses (7-9 wings left); next is a transport-distance heuristic for the beam ranking.

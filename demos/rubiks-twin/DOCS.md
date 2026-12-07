@@ -5,39 +5,41 @@ Role: this is the board (view, mutable). The why lives in the repo-root
 
 ## Active
 
-**Goal:** three.js Rubik's cube digital twin + layer-by-layer trainer in
-`demos/rubiks-twin/`. Deployable to Vercel. No push/deploy without owner yes.
+**Goal:** three.js Rubik's cube digital twin + trainer in `demos/rubiks-twin/`,
+growing into a full speedcubing simulator for every cube size. Deployable to
+Vercel. No push/deploy without owner yes.
 
 **Hard constraints:** no chrome-devtools / heavy processes (32 GB RAM box);
 verify via CLI only (vitest + one-shot builds); short-lived `vite dev` only if
 killed after. Commit after every verified step.
 
-**State as of 2026-12-07 (tip `a2b17a8`):**
-- Move model FIXED: `buildPerm` now rotates only the turning layer (was a
-  whole-cube rotation). Verified: U turn cycles top rows, D untouched; 16/16
-  engine tests green. Commit `a2b17a8 fix(engine): scope moves to layer`.
-- Cross phase (`solveCross`) is CORRECT (real lengths min 3 / med 6 / max 7)
-  but SLOW: ~500ms/solve. Needs a faster BFS before it ships.
-- Solver phases 2–7 not written. `solve()` still throws "not wired".
+**State as of 2026-12-07 (tip `c6d265d` + working tree):**
+- 3x3 solver done (layer-by-layer), 2x2 solver done (corner PDB + IDA*).
+- Generic NxN engine `nxn.ts` + `Cube`; `edgePositions` covers wings.
+- Centers solved for 4..7 (`solveCenters`, big.test.ts).
+- Edge pairing: 4x4 fully pairs (`solveEdges`, big.test.ts); 5x5 endgame
+  still misses (beam over the candidate library), 6/7 untested.
+- Web app `apps/web` typechecks and builds; sizes 2/3/4/5 offered, Solve
+  enabled only for 2/3 until the big-cube solver is wired.
 
 **Resume here:**
-1. Optimize `solveCross` BFS (numeric dedup key, less allocation, or a
-   constructive cross) to <100ms; re-run `cross.test.ts`.
-2. Write phases 2–7 in `packages/engine/src/solve.ts` (D corners, middle
-   edges, U-edge orient, U-corner orient/perm, U-edge perm) + `solvePhases`.
-3. Oracle test: `applyMoves(scramble, solve(state)) === SOLVED` over ~300
-   seeded scrambles (mulberry32). This is the correctness gate.
-4. `apps/web`: plain three.js in React (no r3f), 26 cubies, pivot animation,
-   OrbitControls, move playback + speed, keyboard, 2D facelet net panel.
-5. README + JOURNAL entry. Do NOT push (owner gate).
+1. Close the 5x5 edge endgame (better beam ranking / heuristic), then 6/7.
+2. 3x3 shadow from the reduced cube + numeric OLL/PLL parity detection and
+   derived parity fixes; wire into `solveAny` for n=4+.
+3. Oracle tests (scramble -> solve -> solved) per size; extend web `SIZES`;
+   README refresh.
 
 ## Tasks
 
 - [x] 2026-12-07 monorepo scaffold + engine core (facelet model, 18 derived
   move perms, piece geometry) — `1b22001`
 - [x] 2026-12-07 fix move model to layer-scoped turns — `a2b17a8`
-- [ ] 2026-12-07 optimize cross BFS (<100ms)
-- [ ] solver phases 2–7 + `solvePhases`
-- [ ] oracle test (~300 scrambles) green
-- [ ] web app (three.js scene, playback, net panel)
-- [ ] README + JOURNAL; owner yes before any push/deploy
+- [x] 2026-12-07 3x3 layer-by-layer solver + oracle tests — `03c5946`
+- [x] 2026-12-07 2x2 solver (corner PDB, IDA*) + tests — `69ab548`
+- [x] 2026-12-07 generic NxN engine, wide permutations (16-bit) — `5af2d0c`, `c6d265d`
+- [x] 2026-12-07 centers solved for 4x4..7x7 — `c6d265d`
+- [x] 2026-12-07 three.js web app (scene, playback, net) — `7f72ed0`
+- [x] 2026-12-07 edge pairing completes on 4x4 (beam endgame)
+- [ ] 5x5..7x7 edge pairing endgame
+- [ ] shadow + parity stage, `solveAny` for n=4+
+- [ ] extend web sizes, README + JOURNAL; owner yes before any push/deploy

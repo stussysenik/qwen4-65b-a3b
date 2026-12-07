@@ -191,9 +191,35 @@ export function cornerPositions(n: number): PiecePosN[] {
   return buildPieces(n, true);
 }
 
+// Every edge piece, including wings: n-2 per edge line. n=3 gives the 12
+// classic edge positions.
 export function edgePositions(n: number): PiecePosN[] {
   if (n < 3) return [];
-  return buildPieces(n, false);
+  const h = half(n);
+  const out: PiecePosN[] = [];
+  for (let a = 0; a < 3; a++) {
+    for (let b = a + 1; b < 3; b++) {
+      const c = 3 - a - b;
+      for (const sa of [1, -1]) {
+        for (const sb of [1, -1]) {
+          const faces = [a, b].map((axis, k) => {
+            const sign = k === 0 ? sa : sb;
+            return axis === 0 ? (sign > 0 ? R : L) : axis === 1 ? (sign > 0 ? U : D) : sign > 0 ? F : B;
+          }).sort((u, v) => u - v);
+          for (let v = -h + 1; v <= h - 1; v++) {
+            const coords: [number, number, number] = [0, 0, 0];
+            coords[a] = sa * h;
+            coords[b] = sb * h;
+            coords[c] = v;
+            const normals = faces.map((f) => FACE_NORMALS[f].slice() as [number, number, number]);
+            const facelets = faces.map((f, k) => faceletAt(coords[0], coords[1], coords[2], normals[k][0], normals[k][1], normals[k][2], n));
+            out.push({ name: faces.map((f) => FACE_NAMES[f]).join(""), coords, normals, facelets });
+          }
+        }
+      }
+    }
+  }
+  return out;
 }
 
 export function centerPositions(n: number): PiecePosN[] {
