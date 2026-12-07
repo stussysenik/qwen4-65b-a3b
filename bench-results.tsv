@@ -1,0 +1,15 @@
+name	np	ub	spec	ctx	prefill_pps	decode_pps	repeat_pps	draft_n	draft_ok	swap_mb	verdict
+baseline-np4-ub512	4	512	none	98304	589.7	44.9	44.8	0	0	8754.7	baseline
+b	1	512	none	98304	591.5	44.7	45.6	0	0	2081.3	keep np1 frees slots
+c	1	512	ngram-simple	98304	594.1	44.8	45.4	0	0	2073.3	discard spec no drafts
+d	1	1024	ngram-simple	98304	609.0	44.9	45.3	0	0	2073.3	keep ub1024 +3% prefill
+e	1	1024	ngram-simple	131072	621.8	45.8	46.1	0	0	2108.1	keep 131072
+f	1	1024	ngram-simple	163840	624.6	45.6	45.9	0	0	2315.5	keep 163840
+g	1	1024	ngram-simple	196608	620.9	45.3	46.1	0	0	2584.0	keep 196608
+h	1	1024	ngram-simple	262144	624.1	45.5	46.2	0	0	3011.1	keep 262144 full speed
+k	1	256	ngram-simple	393216	541.7	45.7	45.4	0	0	3870.6	keep 393216 needs ub256
+l	1	64	ngram-simple	393216	334.3	45.4	46.0	0	0	3897.8	discard ub64 slower prefill
+m	1	64	ngram-simple	524288	294.8	4.9	13.7	0	0	4219.8	discard 524288 decode collapse
+n	1	512	none	98304	606.5	45.9	45.8	0	0	4123.8	control spec
+o	1	512	ngram-simple	98304	599.3	45.3	45.7	0	0	4115.8	discard ngram-simple no effect
+p	1	512	ngram-map-k	98304	609.0	46.7	47.0	0	0	3747.6	discard ngram-map-k no effect

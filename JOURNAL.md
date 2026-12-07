@@ -74,3 +74,50 @@
   children move rigidly with dragged joint) to prevent limb lengthening.
 - Added CoM/balance readout (segment-mass weighted center of mass vs ankle
   base of support) shown in HUD and as a 2D marker/projection line.
+
+## 2026-12-07 — autoresearch loop: context/inference parameters
+
+- Ran a karpathy/autoresearch-style ratchet (fixed benchmark, one config per round, every round in `bench-results.tsv`): harness `bench-qwen4.py`, editable file `run-qwen4.sh`
+- Baseline (np4, ub512, 96k, no spec): prefill 589.7 tok/s, decode 44.9 tok/s
+- `-np 1`: same speed; the live log had shown `n_slots = 4, n_ctx_slot = 98304, kv_unified = 'true'` and repeated `state_read_meta: failed to find … cells in kv cache`
+- `-ub 1024`: prefill 609 tok/s (+3%), kept
+- Context ratchet at np1/ub1024: 131072 → 621.8 · 163840 → 624.6 · 196608 → 620.9 · 262144 → 624.1 tok/s prefill, decode ~45.5 flat
+- 393216 with ub1024 crashed at request time (`ggml_metal_graph_compute: backend is in error state`); with ub256 it serves at 541.7 tok/s prefill; ub64 at 393216 drops prefill to 334.3
+- 524288 with ub64 serves but decode collapses to 4.9 tok/s, discarded
+- ngram speculative decoding (`ngram-simple`, `ngram-map-k`) proposed zero drafts (`draft_n = 0`) and changed nothing; discarded per simplicity
+- Long-context proof at 262144: 86,429-token needle prompt, 565.1 tok/s prefill, 153.4 s wall, correctly returned `ORANGE-FALCON-42`
+- New defaults: `CTX=262144`, `NP=1`, `UB=1024`; 393216 documented as the max with `UB=256`
+- Removed `--context-shift` (log: `KV cache shifting is not supported for this context, disabling KV cache shifting`); extra args now forwarded via `"$@"`
+
+## 2026-12-07 — parallel agents + screenshot tip ledger
+
+- np=4 at 262144: 4 concurrent requests, 24.4 tok/s each, 87.1 tok/s aggregate (5.9 s for 4×128 tokens); np=1 single is 45.5
+- opencode budget: 262144 context per session; 393216 only with `UB=256`
+- Screenshot tips that transferred: `-np 1` (stability), KV `q4_0` (capacity), `-ub` tuning (prefill)
+- Tips that did not: `--n-cpu-moe` (discrete GPU), ngram spec (`draft_n = 0`), `--cache-ram` (absent in build), Splash/DFlash2 (needs macOS 26.4, machine is 26.3)
+- Untested: `-ot per_layer_token_embd=CPU`, KV `q8_0`, np=8
+- autoresearch verdict: paid for itself once (262k default, 384k ceiling, 512k wall, ngram dead end); further rounds have diminishing returns
+
+## 2026-12-07 — gains ledger + hardware-limit verdict
+
+- If nothing had been tuned: 96k ctx, 4 slots, 590 tok/s prefill, 45 tok/s decode, overflow errors
+- Gains: default ctx +166.7% (2.67×), max ctx +300% (4×), prefill +5.8%, decode +1.3%, 4-agent aggregate +91.4% (per-agent −46.4%)
+- Decode is flat ~45 tok/s from 96k to 393k → weights/memory-bandwidth bound, not context bound; context raises memory and prefill only
+- 512k decode collapse and the ubatch×context Metal failures mark the hardware wall; the loop is done on this box
+- Remaining knobs are quality or marginal: KV q8_0, `-ot per_layer_token_embd=CPU`, np=8
+
+## 2026-12-07 — local harness wiring: opencode, Claude Code, FreeHand
+
+- opencode was already wired: `~/.config/opencode/opencode.json` has provider `llama.cpp` → `http://127.0.0.1:8080/v1`, model `qwen4-35b-a3b`; internet works there (this session used websearch + webfetch)
+- `ULTIMATE.md` already loads in both: `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` are symlinks, `cmp` byte-identical to `/Users/s3nik/Desktop/ULTIMATE.md/ULTIMATE.md`
+- llama-server b13007 already serves the Anthropic Messages API (`POST /v1/messages` → 200), so Claude Code needs no proxy
+- Claude Code sends `output_config.effort = "max"`, which the Qwen4 template rejects; patched a repo-local copy `qwen4-chat.jinja` (maps max → xhigh) loaded with `--chat-template-file`
+- `claude-qwen4.sh` and `freehand-qwen4.sh` override env per process; the LongCat exports and `~/.claude` history are untouched (tests used an isolated `CLAUDE_CONFIG_DIR`)
+- FreeHand 0.1.3 installed via `uv tool install freehand-ai` and drives the server through the OpenAI-compatible provider (it reports a 131.1K context view)
+- Not overwritten: `~/.claude.json`, `~/.claude/projects`, `~/.claude/history.jsonl`, the LongCat env exports
+- 2026-12-07 — wrappers symlinked into `~/.local/bin` (`claude-qwen4`, `freehand-qwen4`), on PATH from any directory; `--dangerously-skip-permissions` passes through unchanged via `"$@"` (tested headless with an isolated `CLAUDE_CONFIG_DIR`)
+
+## 2026-12-07 — pushed to origin
+
+- Owner authorized the push this turn ("push everything to remote"); origin = https://github.com/stussysenik/qwen4-65b-a3b.git, branch main
+- Committed the tuning sweep, the harness wiring and the wrappers as one working state
