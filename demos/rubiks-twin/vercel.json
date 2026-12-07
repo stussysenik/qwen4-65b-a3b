@@ -1,0 +1,5 @@
+{
+  "buildCommand": "pnpm turbo run build --filter=@rubiks/web",
+  "outputDirectory": "apps/web/dist",
+  "installCommand": "pnpm install"
+}
