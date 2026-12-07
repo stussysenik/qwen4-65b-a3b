@@ -14,3 +14,4 @@ export {
   type StateN,
   type PiecePosN,
 } from "./nxn";
+export * from "./solve2";
